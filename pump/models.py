@@ -33,6 +33,9 @@ class Nozzle(models.Model):
 class Shift(models.Model):
     date = models.DateField(default=timezone.localdate)
     number = models.PositiveSmallIntegerField(choices=[(1, 'Shift 1'), (2, 'Shift 2')])
+    start_time = models.TimeField(null=True, blank=True)
+    end_time = models.TimeField(null=True, blank=True)
+    remarks = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering = ['-date', '-number']
@@ -77,38 +80,74 @@ class Reading(models.Model):
     closing_litres = meter()
     testing_litres = meter(default=Decimal('0.000'))
     returned_test_litres = meter(default=Decimal('0.000'))
-    # Historical counters only. New entries use litres and the saved daily rate.
     opening_rupees = meter(null=True, blank=True)
     closing_rupees = meter(null=True, blank=True)
-    # Nullable only to preserve readings recorded before salesperson/rate tracking.
     salesperson = models.ForeignKey(Salesperson, on_delete=models.PROTECT, null=True, blank=True)
     unit_price = models.DecimalField(max_digits=8, decimal_places=3, null=True, blank=True,
         validators=[MinValueValidator(Decimal('0.001'))])
+    remarks = models.CharField(max_length=255, blank=True)
+    is_rollover = models.BooleanField(default=False)
+    meter_max_capacity = models.DecimalField(max_digits=16, decimal_places=3, null=True, blank=True,
+        validators=[MinValueValidator(Decimal('100.000'))])
+    rollover_reason = models.CharField(max_length=500, blank=True)
+    rupee_is_rollover = models.BooleanField(default=False)
+    rupee_max_capacity = models.DecimalField(max_digits=16, decimal_places=3, null=True, blank=True,
+        validators=[MinValueValidator(Decimal('100.000'))])
     class Meta:
         ordering = ['nozzle__number']
         constraints = [models.UniqueConstraint(fields=['shift', 'nozzle'], name='one_reading_per_nozzle_shift'),
-            models.CheckConstraint(condition=models.Q(opening_litres__gte=0, opening_rupees__gte=0,
-                closing_litres__gte=models.F('opening_litres'), closing_rupees__gte=models.F('opening_rupees')),
+            models.CheckConstraint(condition=models.Q(opening_litres__gte=0) &
+                (models.Q(opening_rupees__isnull=True) | models.Q(opening_rupees__gte=0)) &
+                (models.Q(is_rollover=True) | models.Q(closing_litres__gte=models.F('opening_litres'))) &
+                (models.Q(rupee_is_rollover=True) | models.Q(closing_rupees__isnull=True) | models.Q(closing_rupees__gte=models.F('opening_rupees'))),
                 name='nonnegative_increasing_meters'),
             models.CheckConstraint(condition=models.Q(unit_price__isnull=True) | models.Q(unit_price__gt=0),
                 name='positive_reading_price')]
     def clean(self):
         errors = {}
-        if self.opening_litres is not None and self.closing_litres is not None and (self.testing_litres < 0 or self.returned_test_litres < 0 or self.returned_test_litres > self.testing_litres or self.testing_litres > self.closing_litres - self.opening_litres):
-            errors['__all__'] = 'Testing must fit dispensed litres; returned testing cannot exceed testing.'
-        for unit in ['litres', 'rupees']:
-            start, end = getattr(self, 'opening_' + unit), getattr(self, 'closing_' + unit)
-            if start is not None and end is not None and end < start:
-                errors['closing_' + unit] = 'Closing must be at least opening; meter resets are not supported.'
+        if self.opening_litres is not None and self.closing_litres is not None:
+            if self.is_rollover:
+                if not self.meter_max_capacity:
+                    errors['meter_max_capacity'] = 'Specify meter capacity for rollover calculation.'
+                elif self.opening_litres > self.meter_max_capacity:
+                    errors['opening_litres'] = 'Opening reading cannot exceed meter capacity.'
+                if not self.rollover_reason or not self.rollover_reason.strip():
+                    errors['rollover_reason'] = 'Reason is required for meter rollover or reset.'
+                if self.meter_max_capacity and self.meter_max_capacity >= self.opening_litres:
+                    dispensed = (self.meter_max_capacity - self.opening_litres) + self.closing_litres if self.closing_litres < self.opening_litres else (self.closing_litres - self.opening_litres)
+                    if self.testing_litres < 0 or self.returned_test_litres < 0 or self.returned_test_litres > self.testing_litres or self.testing_litres > dispensed:
+                        errors['testing_litres'] = 'Testing must fit dispensed litres; returned testing cannot exceed testing.'
+            else:
+                if self.closing_litres < self.opening_litres:
+                    errors['closing_litres'] = 'Closing must be at least opening; check rollover box if meter reset or rolled over.'
+                elif self.testing_litres < 0 or self.returned_test_litres < 0 or self.returned_test_litres > self.testing_litres or self.testing_litres > (self.closing_litres - self.opening_litres):
+                    errors['testing_litres'] = 'Testing must fit dispensed litres; returned testing cannot exceed testing.'
+        if self.opening_rupees is not None or self.closing_rupees is not None:
+            if self.opening_rupees is None:
+                errors['opening_rupees'] = 'Enter opening rupees when closing rupees is provided.'
+            elif self.closing_rupees is None:
+                errors['closing_rupees'] = 'Enter closing rupees when opening rupees is provided.'
+            else:
+                if self.rupee_is_rollover:
+                    if not self.rupee_max_capacity:
+                        errors['rupee_max_capacity'] = 'Specify rupee meter capacity for rollover calculation.'
+                    elif self.opening_rupees > self.rupee_max_capacity:
+                        errors['opening_rupees'] = 'Opening rupees cannot exceed meter capacity.'
+                elif self.closing_rupees < self.opening_rupees:
+                    errors['closing_rupees'] = 'Closing rupees must be at least opening rupees.'
         if errors:
             raise ValidationError(errors)
     @property
     def litres_sold(self):
+        if self.is_rollover and self.meter_max_capacity and self.closing_litres < self.opening_litres:
+            return (self.meter_max_capacity - self.opening_litres) + self.closing_litres - self.testing_litres
         return self.closing_litres - self.opening_litres - self.testing_litres
     @property
     def rupees_sold(self):
         if self.opening_rupees is None or self.closing_rupees is None:
             return None
+        if self.rupee_is_rollover and self.rupee_max_capacity and self.closing_rupees < self.opening_rupees:
+            return (self.rupee_max_capacity - self.opening_rupees) + self.closing_rupees
         return self.closing_rupees - self.opening_rupees
     @property
     def expected_amount(self):
@@ -487,6 +526,7 @@ class DutyAssignment(models.Model):
     nozzle = models.ForeignKey(Nozzle,on_delete=models.PROTECT)
     salesperson = models.ForeignKey(Salesperson,on_delete=models.PROTECT)
     opening_litres = meter()
+    opening_rupees = meter(null=True, blank=True)
     class Meta:
         ordering=['nozzle__number']
         constraints=[models.UniqueConstraint(fields=['duty','nozzle'],name='one_duty_nozzle')]

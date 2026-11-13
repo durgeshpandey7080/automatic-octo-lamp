@@ -11,18 +11,96 @@ class ShiftForm(forms.ModelForm):
     diesel_price = forms.DecimalField(label='Diesel price (Rs/L)', max_digits=8,
         decimal_places=3, min_value=Decimal('0.001'), required=False,
         widget=forms.NumberInput(attrs={'step': '0.001', 'min': '0.001'}))
+    start_time = forms.TimeField(label='Shift start time', required=False,
+        widget=forms.TimeInput(attrs={'type': 'time'}))
+    end_time = forms.TimeField(label='Shift end time', required=False,
+        widget=forms.TimeInput(attrs={'type': 'time'}))
+    remarks = forms.CharField(label='Shift remarks', required=False,
+        widget=forms.TextInput(attrs={'placeholder': 'Shift notes / observations (optional)', 'maxlength': '500'}))
     class Meta:
         model = Shift
-        fields = ['date', 'number']
+        fields = ['date', 'number', 'start_time', 'end_time', 'remarks']
         widgets = {'date': forms.DateInput(attrs={'type': 'date'})}
 
 class ReadingForm(forms.ModelForm):
     salesperson = forms.ModelChoiceField(queryset=Salesperson.objects.filter(active=True),
         empty_label='Select person', required=True)
+    opening_rupees = forms.DecimalField(max_digits=16, decimal_places=3, min_value=0, required=False,
+        widget=forms.NumberInput(attrs={'step': '0.001', 'min': '0', 'placeholder': 'Rupee start', 'class': 'rupee-input'}))
+    closing_rupees = forms.DecimalField(max_digits=16, decimal_places=3, min_value=0, required=False,
+        widget=forms.NumberInput(attrs={'step': '0.001', 'min': '0', 'placeholder': 'Rupee close', 'class': 'rupee-input'}))
+    testing_litres = forms.DecimalField(max_digits=16, decimal_places=3, min_value=0, required=False, initial=Decimal('0.000'),
+        widget=forms.NumberInput(attrs={'step': '0.001', 'min': '0', 'placeholder': '0.000', 'class': 'testing-input'}))
+    remarks = forms.CharField(max_length=255, required=False,
+        widget=forms.TextInput(attrs={'placeholder': 'Nozzle notes', 'class': 'reading-remarks'}))
+    is_rollover = forms.BooleanField(required=False, label='Litre rollover',
+        widget=forms.CheckboxInput(attrs={'class': 'rollover-check'}))
+    meter_max_capacity = forms.DecimalField(max_digits=16, decimal_places=3, min_value=100, required=False,
+        widget=forms.NumberInput(attrs={'step': '1', 'min': '100', 'placeholder': 'Litre cap (e.g. 100000)', 'class': 'rollover-cap'}))
+    rollover_reason = forms.CharField(max_length=500, required=False,
+        widget=forms.TextInput(attrs={'placeholder': 'Explain rollover/reset', 'class': 'rollover-reason'}))
+    rupee_is_rollover = forms.BooleanField(required=False, label='Rupee rollover',
+        widget=forms.CheckboxInput(attrs={'class': 'rupee-rollover-check'}))
+    rupee_max_capacity = forms.DecimalField(max_digits=16, decimal_places=3, min_value=1000, required=False,
+        widget=forms.NumberInput(attrs={'step': '1', 'min': '1000', 'placeholder': 'Rupee capacity', 'class': 'rupee-rollover-cap'}))
+
     class Meta:
         model = Reading
-        fields = ['salesperson', 'opening_litres', 'closing_litres']
-        widgets = {name: forms.NumberInput(attrs={'step': '0.001', 'min': '0'}) for name in fields if name != 'salesperson'}
+        fields = ['salesperson', 'opening_litres', 'closing_litres', 'opening_rupees', 'closing_rupees',
+                  'testing_litres', 'remarks', 'is_rollover', 'meter_max_capacity', 'rollover_reason',
+                  'rupee_is_rollover', 'rupee_max_capacity']
+        widgets = {
+            'opening_litres': forms.NumberInput(attrs={'step': '0.001', 'min': '0', 'class': 'meter-input'}),
+            'closing_litres': forms.NumberInput(attrs={'step': '0.001', 'min': '0', 'class': 'meter-input'}),
+        }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        opening = cleaned_data.get('opening_litres')
+        closing = cleaned_data.get('closing_litres')
+        is_rollover = cleaned_data.get('is_rollover')
+        capacity = cleaned_data.get('meter_max_capacity')
+        reason = cleaned_data.get('rollover_reason')
+        testing = cleaned_data.get('testing_litres') or Decimal('0.000')
+
+        if opening is not None and closing is not None:
+            if is_rollover:
+                if not capacity:
+                    self.add_error('meter_max_capacity', 'Specify meter capacity for rollover calculation.')
+                elif opening > capacity:
+                    self.add_error('opening_litres', 'Opening reading cannot exceed meter capacity.')
+                if not reason or not reason.strip():
+                    self.add_error('rollover_reason', 'Reason is required for meter rollover or reset.')
+                elif capacity:
+                    dispensed = (capacity - opening) + closing
+                    if testing < 0 or testing > dispensed:
+                        self.add_error('testing_litres', 'Testing cannot exceed dispensed litres.')
+            else:
+                if closing < opening:
+                    self.add_error('closing_litres', 'Closing must be at least opening; check rollover box if meter reset or rolled over.')
+                elif testing < 0 or testing > (closing - opening):
+                    self.add_error('testing_litres', 'Testing cannot exceed dispensed litres.')
+
+        opening_rs = cleaned_data.get('opening_rupees')
+        closing_rs = cleaned_data.get('closing_rupees')
+        rupee_rollover = cleaned_data.get('rupee_is_rollover')
+        rupee_cap = cleaned_data.get('rupee_max_capacity')
+
+        if opening_rs is not None or closing_rs is not None:
+            if opening_rs is None:
+                self.add_error('opening_rupees', 'Enter opening rupees when closing rupees is provided.')
+            elif closing_rs is None:
+                self.add_error('closing_rupees', 'Enter closing rupees when opening rupees is provided.')
+            else:
+                if rupee_rollover:
+                    if not rupee_cap:
+                        self.add_error('rupee_max_capacity', 'Specify rupee meter capacity for rollover calculation.')
+                    elif opening_rs > rupee_cap:
+                        self.add_error('opening_rupees', 'Opening rupees cannot exceed meter capacity.')
+                elif closing_rs < opening_rs:
+                    self.add_error('closing_rupees', 'Closing rupees must be at least opening rupees.')
+
+        return cleaned_data
 
 ReadingFormSet = formset_factory(ReadingForm, extra=0, min_num=8, max_num=8,
     validate_min=True, validate_max=True, absolute_max=8)

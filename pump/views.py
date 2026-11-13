@@ -21,17 +21,31 @@ def entry(request):
     initial = []
     for nozzle in nozzles:
         row = old.get(nozzle.pk)
-        initial.append({'opening_litres': row.closing_litres} if row else {})
+        data = {}
+        if row:
+            data['opening_litres'] = row.closing_litres
+            if row.closing_rupees is not None:
+                data['opening_rupees'] = row.closing_rupees
+        initial.append(data)
     date, number = next_slot(previous) if previous else (timezone.localdate(), 1)
     from .models import Duty
-    open_duty=Duty.objects.filter(closed_shift=None,cancelled=False).first()
+    open_duty = Duty.objects.filter(closed_shift=None, cancelled=False).first()
     if open_duty:
-        date,number=open_duty.date,open_duty.number
-        assignments={a.nozzle_id:a for a in open_duty.assignments.all()}
-        initial=[{'opening_litres':assignments[n.pk].opening_litres,'salesperson':assignments[n.pk].salesperson_id} for n in nozzles if n.pk in assignments]
+        date, number = open_duty.date, open_duty.number
+        assignments = {a.nozzle_id: a for a in open_duty.assignments.all()}
+        initial = []
+        for n in nozzles:
+            if n.pk in assignments:
+                asg = assignments[n.pk]
+                item = {'opening_litres': asg.opening_litres, 'salesperson': asg.salesperson_id}
+                if asg.opening_rupees is not None:
+                    item['opening_rupees'] = asg.opening_rupees
+                initial.append(item)
+            else:
+                initial.append({})
     prices = {p.fuel.lower() + '_price': p.price_per_litre for p in DailyFuelPrice.objects.filter(date=date)}
     if open_duty:
-        prices={'petrol_price':open_duty.petrol_price,'diesel_price':open_duty.diesel_price}
+        prices = {'petrol_price': open_duty.petrol_price, 'diesel_price': open_duty.diesel_price}
     shift_form = ShiftForm(request.POST if request.method == 'POST' else None,
         initial={'date': date, 'number': number, **prices})
     fuels = {n.tank.fuel for n in nozzles}
@@ -44,10 +58,18 @@ def entry(request):
         valid_rows = formset.is_valid()
         if valid_shift and valid_rows:
             try:
-                saved = save_shift(shift_form.cleaned_data['date'], shift_form.cleaned_data['number'],
-                    [f.cleaned_data for f in formset], prices={
+                saved = save_shift(
+                    shift_form.cleaned_data['date'],
+                    shift_form.cleaned_data['number'],
+                    [f.cleaned_data for f in formset],
+                    prices={
                         'PETROL': shift_form.cleaned_data.get('petrol_price'),
-                        'DIESEL': shift_form.cleaned_data.get('diesel_price')})
+                        'DIESEL': shift_form.cleaned_data.get('diesel_price'),
+                    },
+                    start_time=shift_form.cleaned_data.get('start_time'),
+                    end_time=shift_form.cleaned_data.get('end_time'),
+                    remarks=shift_form.cleaned_data.get('remarks', ''),
+                )
             except ValidationError as exc:
                 shift_form.add_error(None, ValidationError(exc.messages))
             except IntegrityError:

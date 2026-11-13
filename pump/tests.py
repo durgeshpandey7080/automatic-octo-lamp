@@ -194,13 +194,11 @@ class LedgerTests(TestCase):
         self.assertContains(response, 'older readings unpriced')
         self.assertIsNone(Reading.objects.first().expected_amount)
 
-    def test_entry_and_reports_have_no_rupee_meter_fields(self):
+    def test_entry_supports_optional_rupee_meters(self):
         self.client.force_login(self.user)
         response = self.client.get('/')
-        self.assertNotContains(response, 'opening_rupees')
-        self.assertNotContains(response, 'closing_rupees')
-        self.assertNotContains(response, 'RUPEE METER')
-        self.assertNotContains(response, 'Rupee-meter sales')
+        self.assertContains(response, 'opening_rupees')
+        self.assertContains(response, 'closing_rupees')
         self.assertEqual(self.client.post('/', self.payload()).status_code, 302)
         self.assertEqual(Reading.objects.count(), 8)
         self.assertFalse(Reading.objects.exclude(opening_rupees=None).exists())

@@ -15,7 +15,7 @@ def next_slot(previous):
     return previous.date + timedelta(days=1), 1
 
 @transaction.atomic
-def save_shift(date, number, rows, prices=None):
+def save_shift(date, number, rows, prices=None, start_time=None, end_time=None, remarks=''):
     # SQLite is for one local operator. Unique constraints also reject duplicate slots.
     nozzles = list(Nozzle.objects.select_for_update().order_by('number'))
     if [n.number for n in nozzles] != list(range(1, 9)) or len(rows) != 8:
@@ -26,22 +26,25 @@ def save_shift(date, number, rows, prices=None):
     if not previous and number != 1:
         raise ValidationError('Your first recorded shift must be Shift 1.')
     from .models import Duty
-    duty=Duty.objects.filter(date=date,number=number,closed_shift=None,cancelled=False).first()
-    if Duty.objects.filter(closed_shift=None,cancelled=False).exclude(pk=duty.pk if duty else None).exists():
+    duty = Duty.objects.filter(date=date, number=number, closed_shift=None, cancelled=False).first()
+    if Duty.objects.filter(closed_shift=None, cancelled=False).exclude(pk=duty.pk if duty else None).exists():
         raise ValidationError('Close the open duty before entering another shift.')
     if duty:
-        assignments=list(duty.assignments.order_by('nozzle__number'))
-        if len(assignments)!=8:raise ValidationError('Duty assignments are incomplete.')
-        for a,row in zip(assignments,rows):
-            if row['salesperson'].pk!=a.salesperson_id or row['opening_litres']!=a.opening_litres:
+        assignments = list(duty.assignments.order_by('nozzle__number'))
+        if len(assignments) != 8:
+            raise ValidationError('Duty assignments are incomplete.')
+        for a, row in zip(assignments, rows):
+            if row['salesperson'].pk != a.salesperson_id or row['opening_litres'] != a.opening_litres:
                 raise ValidationError('Closing must use the saved duty salesperson and opening meters.')
-        for fuel in ['PETROL','DIESEL']:
-            if Decimal(str((prices or {}).get(fuel,0)))!=getattr(duty,fuel.lower()+'_price'):
+            if a.opening_rupees is not None and row.get('opening_rupees') is not None and row.get('opening_rupees') != a.opening_rupees:
+                raise ValidationError('Closing must use the saved duty opening rupee meters.')
+        for fuel in ['PETROL', 'DIESEL']:
+            if Decimal(str((prices or {}).get(fuel, 0))) != getattr(duty, fuel.lower() + '_price'):
                 raise ValidationError('Use the prices saved when duty started.')
     previous_rows = {r.nozzle_id: r for r in previous.readings.all()} if previous else {}
     if previous and len(previous_rows) != 8:
         raise ValidationError('The previous shift is incomplete. Ask the administrator to investigate.')
-    shift = Shift(date=date, number=number)
+    shift = Shift(date=date, number=number, start_time=start_time, end_time=end_time, remarks=remarks or '')
     shift.full_clean()
     rates = {}
     for fuel in {nozzle.tank.fuel for nozzle in nozzles}:
@@ -61,17 +64,50 @@ def save_shift(date, number, rows, prices=None):
     shift.save()
     for nozzle, values in zip(nozzles, rows):
         old = previous_rows.get(nozzle.pk)
-        if old and values['opening_litres'] != old.closing_litres:
-            raise ValidationError(f'Nozzle {nozzle.number}: opening litres must equal the previous closing.')
+        is_rollover = values.get('is_rollover', False)
+        meter_max_capacity = values.get('meter_max_capacity')
+        rollover_reason = values.get('rollover_reason', '') or ''
+        opening_litres = values['opening_litres']
+        closing_litres = values['closing_litres']
+        testing_litres = values.get('testing_litres') or Decimal('0.000')
+        opening_rupees = values.get('opening_rupees')
+        closing_rupees = values.get('closing_rupees')
+        rupee_is_rollover = values.get('rupee_is_rollover', False)
+        rupee_max_capacity = values.get('rupee_max_capacity')
+        row_remarks = values.get('remarks', '') or ''
+
+        if old and opening_litres != old.closing_litres:
+            if not (is_rollover and rollover_reason.strip()):
+                raise ValidationError(f'Nozzle {nozzle.number}: opening litres must equal the previous closing.')
+        if old and old.closing_rupees is not None and opening_rupees is not None:
+            if opening_rupees != old.closing_rupees:
+                if not ((is_rollover or rupee_is_rollover) and (rollover_reason.strip() or row_remarks.strip())):
+                    raise ValidationError(f'Nozzle {nozzle.number}: opening rupees must equal previous closing ({old.closing_rupees}).')
         person = values.get('salesperson')
         if not person or not person.active:
             raise ValidationError(f'Nozzle {nozzle.number}: select an active salesperson.')
-        reading = Reading(shift=shift, nozzle=nozzle, unit_price=rates[nozzle.tank.fuel],
-            salesperson=person, opening_litres=values['opening_litres'], closing_litres=values['closing_litres'])
+        reading = Reading(
+            shift=shift,
+            nozzle=nozzle,
+            unit_price=rates[nozzle.tank.fuel],
+            salesperson=person,
+            opening_litres=opening_litres,
+            closing_litres=closing_litres,
+            testing_litres=testing_litres,
+            opening_rupees=opening_rupees,
+            closing_rupees=closing_rupees,
+            is_rollover=is_rollover,
+            meter_max_capacity=meter_max_capacity,
+            rollover_reason=rollover_reason,
+            rupee_is_rollover=rupee_is_rollover,
+            rupee_max_capacity=rupee_max_capacity,
+            remarks=row_remarks,
+        )
         reading.full_clean()
         reading.save()
     if duty:
-        duty.closed_shift=shift; duty.save()
+        duty.closed_shift = shift
+        duty.save()
     return shift
 
 
