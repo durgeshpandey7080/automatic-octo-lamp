@@ -28,7 +28,7 @@ class DailyApprovalTests(TestCase):
 
     def test_exceptions_need_owner_explanation_and_reopening_is_audited(self):
         self.reviewed()
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(PermissionDenied):
             transition(self.date, 'close', self.manager)
         with self.assertRaises(ValidationError):
             transition(self.date, 'close', self.owner, 'short')
@@ -79,10 +79,15 @@ class DailyApprovalTests(TestCase):
         self.client.force_login(self.cashier)
         self.assertEqual(self.client.post('/day-close/', {'date': self.date, 'action': 'submit'}).status_code, 403)
         self.assertEqual(self.client.get('/day-close/', {'date': self.date}).status_code, 200)
+        self.client.force_login(self.manager)
+        manager_page = self.client.get('/day-close/', {'date': self.date})
+        self.assertContains(manager_page, 'Record manager review')
+        self.assertNotContains(manager_page, 'Owner close and lock day')
+        self.assertEqual(self.client.post('/day-close/', {'date': self.date, 'action': 'close'}).status_code, 403)
 
 
 class CompleteDayTests(TestCase):
-    def test_manager_can_close_complete_day_without_exception_override(self):
+    def test_only_owner_can_close_complete_day_after_manager_review(self):
         call_command('seed_demo', verbosity=0)
         owner = get_user_model().objects.create_superuser('owner2', '', 'test-pass')
         manager = get_user_model().objects.create_user('reviewer', is_staff=True)
@@ -102,6 +107,10 @@ class CompleteDayTests(TestCase):
         self.assertEqual(review_data(date)[1], [])
         transition(date, 'submit', owner)
         transition(date, 'review', manager)
-        self.assertEqual(transition(date, 'close', manager).status, 'CLOSED')
+        with self.assertRaises(PermissionDenied):
+            transition(date, 'close', manager)
+        closed = transition(date, 'close', owner)
+        self.assertEqual(closed.status, 'CLOSED')
+        self.assertEqual(closed.closed_by, owner)
         with self.assertRaises(ValidationError):
             Reading.objects.filter(shift=shift).first().save()

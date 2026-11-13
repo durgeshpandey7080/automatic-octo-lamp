@@ -4,7 +4,7 @@ from decimal import Decimal as D
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError, PermissionDenied
 from django.utils import timezone
 from .models import Tank,Salesperson,ManagerProfile,Debtor,LubeProduct,MoneyAccount,TankQualityObservation,StaffAccess,Reading
 from .services import save_shift,save_credit_sale,save_expense,save_lube_sale,save_handover,save_debtor_payment
@@ -65,7 +65,9 @@ class IsolatedPilotTests(TestCase):
         self.assertEqual(review_data(date)[1],[])
         transition(date,'submit',user)
         transition(date,'review',reviewer)
-        self.assertEqual(transition(date,'close',reviewer).status,'CLOSED')
+        with self.assertRaises(PermissionDenied):
+            transition(date,'close',reviewer)
+        self.assertEqual(transition(date,'close',user).status,'CLOSED')
         with self.assertRaises(ValidationError):
             Reading.objects.first().save()
 

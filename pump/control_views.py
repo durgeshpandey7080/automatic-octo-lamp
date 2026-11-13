@@ -21,7 +21,8 @@ class CloseForm(forms.Form):
 @login_required
 def day_close(request):
     form = CloseForm(request.POST or request.GET or {'date': timezone.localdate()})
-    context = {'page_name': 'Approve daily close', 'form': form, 'can_review': can_manage(request.user)}
+    context = {'page_name': 'Approve daily close', 'form': form, 'can_review': can_manage(request.user),
+        'can_close': request.user.is_superuser}
     if form.is_valid():
         date = form.cleaned_data['date']
         if request.method == 'POST':

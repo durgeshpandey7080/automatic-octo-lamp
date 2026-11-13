@@ -107,7 +107,7 @@ def transition(date, action, user, reason=''):
         day.status = 'REVIEWED'
         day.reviewed_by, day.reviewed_at = user, timezone.now()
     elif action == 'close':
-        if not can_manage(user):
+        if not user.is_superuser:
             raise PermissionDenied
         if day.status != 'REVIEWED':
             raise ValidationError('Manager review is required before closing.')
