@@ -243,8 +243,9 @@ class AdvancesAndRecentEnhancementsTests(TestCase):
         res = self.client.get(reverse('entry'))
         self.assertEqual(res.status_code, 200)
         content = res.content.decode('utf-8')
+        from django.conf import settings
         self.assertIn('Pandey Petrol Pump', content)
-        self.assertIn('Hamara Pump Narai', content)
+        self.assertIn(settings.STATION_NAME, content)
         # Placeholder PDX OS should not be the brand title
         self.assertNotIn('<span class="brand-title">PDX <span class="brand-title-accent"', content)
 
