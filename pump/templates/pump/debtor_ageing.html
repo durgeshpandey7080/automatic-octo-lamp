@@ -1,4 +1,113 @@
-{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}<div class="page-heading"><div><p class="eyebrow">{% translate "CUSTOMER CREDIT" %}</p><h1>{% translate "Debtor ageing" %}</h1><p class="muted">{% translate "Age of unpaid credit as at" %} {{ as_of }}{% translate ". Recorded repayments are applied oldest-first for this report." %}</p></div><button class="button button-secondary" onclick="window.print()">{% translate "Print report" %}</button></div>
-<section class="panel"><div class="panel-heading"><form method="get">{{ form.as_p }}<button class="button">{% translate "Show ageing" %}</button> <button class="button button-secondary" name="export" value="csv">{% translate "Export CSV" %}</button></form></div></section>
-<div class="setup-notice">{% translate "This is an oldest-first reporting estimate, not saved bill-by-bill repayment allocation. Age is measured from the recorded sale or opening-balance date. Opening balances may include older debt whose original dates are unknown. These are age buckets, not contractual overdue classifications; credit terms have not been configured." %}</div>
-{% if as_of %}<section class="panel"><div class="panel-heading"><h2>{% translate "Total recorded outstanding: ₹" %} {{ total_balance|floatformat:2 }}</h2></div><div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Customer" %}</th><th>{% translate "0–30 days ₹" %}</th><th>{% translate "31–60 days ₹" %}</th><th>{% translate "61–90 days ₹" %}</th><th>{% translate "Over 90 days ₹" %}</th><th>{% translate "Total ₹" %}</th><th>{% translate "Oldest unpaid" %}</th></tr></thead><tbody>{% for row in accounts %}<tr><td><a href="{% url 'debtor_detail' row.debtor.pk %}">{{ row.debtor.name }}</a>{% if not row.debtor.active %} {% translate "· Inactive" %}{% endif %}</td>{% for amount in row.buckets %}<td>{{ amount|floatformat:2 }}</td>{% endfor %}<td>{{ row.balance|floatformat:2 }}</td><td>{{ row.oldest }}</td></tr>{% empty %}<tr><td colspan="7">{% translate "No outstanding balances on this date." %}</td></tr>{% endfor %}<tr><th>{% translate "Total" %}</th>{% for amount in age_totals %}<th>{{ amount|floatformat:2 }}</th>{% endfor %}<th>{{ total_balance|floatformat:2 }}</th><th></th></tr></tbody></table></div></section>{% endif %}{% endblock %}
+{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "CUSTOMER CREDIT" %}</p>
+    <h1>{% translate "Debtor ageing" %}</h1>
+    <p class="muted">
+      {% translate "Age of unpaid credit as at" %} {{ as_of }}{% translate ". Recorded repayments are applied oldest-first for this report." %}
+    </p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;align-items:center;">
+    <a href="{% url 'debtors' %}" class="button button-secondary" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
+      {% translate "Debtor accounts" %}
+    </a>
+    <button class="button button-secondary" onclick="window.print()" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="printer" style="width:15px;height:15px;"></i>
+      {% translate "Print report" %}
+    </button>
+  </div>
+</div>
+
+<!-- Filter Toolbar -->
+<section class="panel" style="margin-bottom:20px;">
+  <div class="panel-heading" style="padding-bottom:12px;">
+    <h2>{% translate "Select date & parameters" %}</h2>
+  </div>
+  <form method="get" style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;">
+    <div style="flex:1;min-width:200px;">
+      {{ form.as_p }}
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:1rem;">
+      <button class="button" style="display:inline-flex;align-items:center;gap:6px;">
+        <i data-lucide="filter" style="width:15px;height:15px;"></i>
+        {% translate "Show ageing" %}
+      </button>
+      <button class="button button-secondary" name="export" value="csv" style="display:inline-flex;align-items:center;gap:6px;">
+        <i data-lucide="download" style="width:15px;height:15px;"></i>
+        {% translate "Export CSV" %}
+      </button>
+    </div>
+  </form>
+</section>
+
+<!-- Informational Note -->
+<div class="setup-notice" style="display:flex;align-items:flex-start;gap:10px;margin-bottom:20px;border-left:4px solid var(--primary);background:var(--subtle);padding:14px 18px;border-radius:8px;">
+  <i data-lucide="info" style="width:18px;height:18px;color:var(--primary);flex-shrink:0;margin-top:2px;"></i>
+  <div style="font-size:0.875rem;color:var(--text-muted);line-height:1.5;">
+    {% translate "This is an oldest-first reporting estimate, not saved bill-by-bill repayment allocation. Age is measured from the recorded sale or opening-balance date. Opening balances may include older debt whose original dates are unknown. These are age buckets, not contractual overdue classifications; credit terms have not been configured." %}
+  </div>
+</div>
+
+{% if as_of %}
+<section class="panel">
+  <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+    <h2>{% translate "Total recorded outstanding: ₹" %} {{ total_balance|floatformat:2 }}</h2>
+    <span class="status-tag info" style="font-variant-numeric:tabular-nums;">
+      {% translate "As of" %} {{ as_of }}
+    </span>
+  </div>
+
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Customer" %}</th>
+          <th style="text-align:right;">{% translate "0–30 days ₹" %}</th>
+          <th style="text-align:right;">{% translate "31–60 days ₹" %}</th>
+          <th style="text-align:right;">{% translate "61–90 days ₹" %}</th>
+          <th style="text-align:right;">{% translate "Over 90 days ₹" %}</th>
+          <th style="text-align:right;">{% translate "Total ₹" %}</th>
+          <th>{% translate "Oldest unpaid" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in accounts %}
+        <tr>
+          <td>
+            <a href="{% url 'debtor_detail' row.debtor.pk %}" style="font-weight:600;color:var(--primary);">
+              {{ row.debtor.name }}
+            </a>
+            {% if not row.debtor.active %}
+              <span class="status-tag pending" style="margin-left:6px;font-size:0.75rem;">{% translate "Inactive" %}</span>
+            {% endif %}
+          </td>
+          {% for amount in row.buckets %}
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ amount|floatformat:2 }}</td>
+          {% endfor %}
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--danger);">
+            {{ row.balance|floatformat:2 }}
+          </td>
+          <td>{{ row.oldest }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">
+            {% translate "No outstanding balances on this date." %}
+          </td>
+        </tr>
+        {% endfor %}
+        <tr style="border-top:2px solid var(--border);background:var(--subtle);font-weight:700;">
+          <th>{% translate "Total" %}</th>
+          {% for amount in age_totals %}
+          <th style="text-align:right;font-variant-numeric:tabular-nums;">{{ amount|floatformat:2 }}</th>
+          {% endfor %}
+          <th style="text-align:right;font-variant-numeric:tabular-nums;color:var(--danger);">{{ total_balance|floatformat:2 }}</th>
+          <th></th>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,280 @@
+{% extends 'pump/base.html' %}
+{% load i18n %}
+
+{% block content %}
+<div class="page-heading" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;margin-bottom:24px;">
+  <div>
+    <p class="eyebrow">{% translate "CREDIT & FLEET ACCOUNTING" %}</p>
+    <h1 style="margin:4px 0;font-size:1.75rem;font-weight:700;color:var(--text-main);">{% translate "Customer Fleet Invoice & Statement" %}</h1>
+    <p class="subheading" style="color:var(--text-muted);font-size:0.9rem;margin:0;">
+      {{ station_name }} &bull; {% translate "Itemized fleet billing, slips, vehicle breakdown, and ledger balance." %}
+    </p>
+  </div>
+  {% if selected_debtor %}
+  <div class="action-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <a class="button button-secondary" href="{% url 'report_customer_statement_print' %}?debtor_id={{ selected_debtor.id }}&start_date={{ start_date_str }}&end_date={{ end_date_str }}&vehicle={{ vehicle_filter }}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="printer" style="width:16px;height:16px;"></i>
+      {% translate "Print Statement" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'report_customer_statement_pdf' %}?debtor_id={{ selected_debtor.id }}&start_date={{ start_date_str }}&end_date={{ end_date_str }}&vehicle={{ vehicle_filter }}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;border-color:var(--accent-red, #ef4444);color:var(--accent-red, #ef4444);">
+      <i data-lucide="file-text" style="width:16px;height:16px;"></i>
+      {% translate "Download Bill PDF" %}
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Filter Bar -->
+<div class="panel" style="padding:16px 20px;margin-bottom:24px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:12px;">
+  <form method="get" action="{% url 'report_customer_statement' %}" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;">
+    <div style="display:flex;align-items:center;gap:8px;min-width:240px;">
+      <label for="debtor_id" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "Customer:" %}</label>
+      <select id="debtor_id" name="debtor_id" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;width:100%;">
+        {% for d in debtors %}
+        <option value="{{ d.id }}" {% if selected_debtor and selected_debtor.id == d.id %}selected{% endif %}>
+          {{ d.name }} {% if d.vehicle_number %}({{ d.vehicle_number }}){% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;">
+      <label for="start_date" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "From:" %}</label>
+      <input type="date" id="start_date" name="start_date" value="{{ start_date_str }}" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;">
+    </div>
+    
+    <div style="display:flex;align-items:center;gap:8px;">
+      <label for="end_date" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "To:" %}</label>
+      <input type="date" id="end_date" name="end_date" value="{{ end_date_str }}" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;">
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;">
+      <label for="vehicle" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "Vehicle:" %}</label>
+      <input type="text" id="vehicle" name="vehicle" value="{{ vehicle_filter }}" placeholder="e.g. UP70AB1234" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;width:140px;">
+    </div>
+
+    <button type="submit" class="button" style="padding:8px 18px;display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="filter" style="width:15px;height:15px;"></i>
+      {% translate "Generate Statement" %}
+    </button>
+  </form>
+</div>
+
+{% if selected_debtor %}
+<!-- Customer Profile & Metadata -->
+<div class="panel" style="padding:20px 24px;margin-bottom:24px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:12px;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:20px;">
+  <div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+      <h2 style="margin:0;font-size:1.4rem;font-weight:700;color:var(--text-main);">{{ selected_debtor.name }}</h2>
+      <span class="status-tag {% if selected_debtor.active %}success{% else %}warning{% endif %}" style="font-size:0.75rem;">
+        {% if selected_debtor.active %}{% translate "Active Account" %}{% else %}{% translate "Inactive" %}{% endif %}
+      </span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:0.85rem;color:var(--text-muted);margin-top:6px;">
+      {% if selected_debtor.phone %}
+      <div><i data-lucide="phone" style="width:14px;height:14px;vertical-align:middle;"></i> {{ selected_debtor.phone }}</div>
+      {% endif %}
+      {% if selected_debtor.vehicle_number %}
+      <div><i data-lucide="truck" style="width:14px;height:14px;vertical-align:middle;"></i> Default Reg: <strong>{{ selected_debtor.vehicle_number }}</strong></div>
+      {% endif %}
+      <div><i data-lucide="calendar" style="width:14px;height:14px;vertical-align:middle;"></i> Statement Period: <strong>{{ start_date|date:"d M Y" }}</strong> &ndash; <strong>{{ end_date|date:"d M Y" }}</strong></div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:24px;align-items:center;">
+    {% if selected_debtor.credit_limit %}
+    <div style="text-align:right;">
+      <div style="font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;">{% translate "Credit Limit" %}</div>
+      <div style="font-size:1.15rem;font-weight:700;color:var(--text-main);">₹ {{ selected_debtor.credit_limit|floatformat:2 }}</div>
+    </div>
+    {% endif %}
+    <div style="text-align:right;background:rgba(255,255,255,0.03);padding:10px 16px;border-radius:8px;border:1px solid var(--border-color, rgba(255,255,255,0.08));">
+      <div style="font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;">{% translate "Current Ledger Balance" %}</div>
+      <div style="font-size:1.35rem;font-weight:800;color:{% if selected_debtor.balance > 0 %}var(--accent-red, #ef4444){% else %}var(--accent-green, #10b981){% endif %};">
+        ₹ {{ selected_debtor.balance|floatformat:2 }}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- KPI Cards -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:16px;margin-bottom:28px;">
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #64748b;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Opening Balance" %}</span>
+    <div style="font-size:1.4rem;font-weight:700;color:var(--text-main);margin-top:4px;">
+      ₹ {{ opening_balance|floatformat:2 }}
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">As on {{ start_date|date:"d M Y" }}</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #00c8ff;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Billed Fuel Vol" %}</span>
+    <div style="font-size:1.4rem;font-weight:700;color:var(--accent-blue, #00c8ff);margin-top:4px;">
+      {{ total_billed_litres|floatformat:3 }} <span style="font-size:0.9rem;font-weight:500;">L</span>
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Fuel dispensed to fleet</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #f59e0b;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Total Credit Sales" %}</span>
+    <div style="font-size:1.4rem;font-weight:700;color:var(--text-main);margin-top:4px;">
+      ₹ {{ total_credit_sales|floatformat:2 }}
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">New debits in period</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #10b981;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Payments Received" %}</span>
+    <div style="font-size:1.4rem;font-weight:700;color:var(--accent-green, #10b981);margin-top:4px;">
+      ₹ {{ total_payments_received|floatformat:2 }}
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Credits & repayments</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #ef4444;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Period Closing Balance" %}</span>
+    <div style="font-size:1.4rem;font-weight:800;color:var(--text-main);margin-top:4px;">
+      ₹ {{ closing_balance|floatformat:2 }}
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">As on {{ end_date|date:"d M Y" }}</div>
+  </div>
+</div>
+
+<!-- Fleet Vehicle Consumption Breakdown -->
+{% if vehicle_breakdown %}
+<div class="panel" style="padding:0;margin-bottom:24px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:12px;overflow:hidden;">
+  <div style="padding:14px 20px;border-bottom:1px solid var(--border-color, rgba(255,255,255,0.08));display:flex;align-items:center;gap:8px;">
+    <i data-lucide="truck" style="width:16px;height:16px;color:var(--accent-blue, #00c8ff);"></i>
+    <h3 style="font-size:1rem;font-weight:600;margin:0;color:var(--text-main);">{% translate "Fleet Vehicle Breakdown" %}</h3>
+  </div>
+  <table class="data-table" style="width:100%;border-collapse:collapse;font-size:0.85rem;">
+    <thead>
+      <tr style="background:rgba(255,255,255,0.02);color:var(--text-muted);text-transform:uppercase;font-size:0.75rem;border-bottom:1px solid var(--border-color, rgba(255,255,255,0.08));">
+        <th style="padding:10px 16px;text-align:left;">{% translate "Vehicle / Asset No." %}</th>
+        <th style="padding:10px 14px;text-align:center;">{% translate "Dispense Trips" %}</th>
+        <th style="padding:10px 14px;text-align:right;">{% translate "Fuel Consumed (L)" %}</th>
+        <th style="padding:10px 16px;text-align:right;">{% translate "Total Value (₹)" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for veh, stats in vehicle_breakdown.items %}
+      <tr style="border-bottom:1px solid var(--border-color, rgba(255,255,255,0.05));">
+        <td style="padding:10px 16px;font-weight:600;color:var(--text-main);">
+          <span style="font-family:monospace;letter-spacing:0.04em;">{{ veh }}</span>
+        </td>
+        <td style="padding:10px 14px;text-align:center;">
+          <span class="status-tag info" style="font-size:0.75rem;padding:2px 8px;">{{ stats.trips }}</span>
+        </td>
+        <td style="padding:10px 14px;text-align:right;font-family:monospace;color:var(--accent-blue, #00c8ff);">
+          {{ stats.litres|floatformat:3 }} L
+        </td>
+        <td style="padding:10px 16px;text-align:right;font-family:monospace;font-weight:700;color:var(--text-main);">
+          ₹ {{ stats.amount|floatformat:2 }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<!-- Itemized Ledger Table -->
+<div class="panel" style="padding:0;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:12px;overflow:hidden;">
+  <div style="padding:16px 20px;border-bottom:1px solid var(--border-color, rgba(255,255,255,0.08));display:flex;justify-content:space-between;align-items:center;">
+    <h2 style="font-size:1.1rem;font-weight:600;margin:0;color:var(--text-main);">{% translate "Itemized Statement of Transactions" %}</h2>
+    <span style="font-size:0.85rem;color:var(--text-muted);">{{ transactions|length }} record{{ transactions|length|pluralize }}</span>
+  </div>
+
+  <div style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;text-align:left;font-size:0.86rem;">
+      <thead>
+        <tr style="background:rgba(255,255,255,0.02);border-bottom:1px solid var(--border-color, rgba(255,255,255,0.08));color:var(--text-muted);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">
+          <th style="padding:12px 14px;">{% translate "Date" %}</th>
+          <th style="padding:12px 10px;">{% translate "Type" %}</th>
+          <th style="padding:12px 12px;">{% translate "Vehicle" %}</th>
+          <th style="padding:12px 12px;">{% translate "Slip / Ref" %}</th>
+          <th style="padding:12px 10px;">{% translate "Product" %}</th>
+          <th style="padding:12px 12px;text-align:right;">{% translate "Qty (L)" %}</th>
+          <th style="padding:12px 12px;text-align:right;">{% translate "Rate (₹)" %}</th>
+          <th style="padding:12px 14px;text-align:right;color:var(--accent-red, #ef4444);">{% translate "Debit (₹)" %}</th>
+          <th style="padding:12px 14px;text-align:right;color:var(--accent-green, #10b981);">{% translate "Credit (₹)" %}</th>
+          <th style="padding:12px 16px;text-align:right;font-weight:700;">{% translate "Balance (₹)" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Opening Balance Row -->
+        <tr style="background:rgba(255,255,255,0.015);border-bottom:1px solid var(--border-color, rgba(255,255,255,0.08));font-weight:600;">
+          <td style="padding:10px 14px;color:var(--text-muted);">{{ start_date|date:"d M Y" }}</td>
+          <td colspan="8" style="padding:10px 14px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;">
+            {% translate "OPENING BALANCE BROUGHT FORWARD" %}
+          </td>
+          <td style="padding:10px 16px;text-align:right;font-family:monospace;font-weight:700;color:var(--text-main);">
+            ₹ {{ opening_balance|floatformat:2 }}
+          </td>
+        </tr>
+
+        {% for t in transactions %}
+        <tr style="border-bottom:1px solid var(--border-color, rgba(255,255,255,0.05));transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+          <td style="padding:10px 14px;color:var(--text-main);white-space:nowrap;">{{ t.date|date:"d M Y" }}</td>
+          <td style="padding:10px 10px;">
+            <span class="status-tag {% if t.debit > 0 %}warning{% else %}success{% endif %}" style="font-size:0.7rem;padding:2px 6px;">
+              {{ t.kind }}
+            </span>
+          </td>
+          <td style="padding:10px 12px;font-family:monospace;font-weight:600;color:var(--text-main);">
+            {% if t.debit > 0 %}
+              {{ t.vehicle }}
+            {% else %}
+              <span class="status-tag success" style="font-size:0.75rem;font-weight:600;display:inline-flex;align-items:center;gap:4px;">
+                {{ t.payment_method }}
+              </span>
+            {% endif %}
+          </td>
+          <td style="padding:10px 12px;font-family:monospace;font-size:0.8rem;color:var(--text-muted);">{{ t.slip }}</td>
+          <td style="padding:10px 10px;font-size:0.8rem;color:var(--text-muted);">
+            {% if t.debit > 0 %}
+              {{ t.fuel_product }}
+            {% else %}
+              <span style="color:var(--accent-green, #10b981);font-weight:500;">Receipt</span>
+            {% endif %}
+          </td>
+          <td style="padding:10px 12px;text-align:right;font-family:monospace;color:var(--accent-blue, #00c8ff);">
+            {% if t.quantity %}{{ t.quantity|floatformat:3 }}{% else %}&mdash;{% endif %}
+          </td>
+          <td style="padding:10px 12px;text-align:right;font-family:monospace;color:var(--text-muted);">
+            {% if t.rate %}{{ t.rate|floatformat:2 }}{% else %}&mdash;{% endif %}
+          </td>
+          <td style="padding:10px 14px;text-align:right;font-family:monospace;color:var(--accent-red, #ef4444);font-weight:600;">
+            {% if t.debit > 0 %}₹ {{ t.debit|floatformat:2 }}{% else %}&mdash;{% endif %}
+          </td>
+          <td style="padding:10px 14px;text-align:right;font-family:monospace;color:var(--accent-green, #10b981);font-weight:600;">
+            {% if t.credit > 0 %}₹ {{ t.credit|floatformat:2 }}{% else %}&mdash;{% endif %}
+          </td>
+          <td style="padding:10px 16px;text-align:right;font-family:monospace;font-weight:700;color:var(--text-main);">
+            ₹ {{ t.balance|floatformat:2 }}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="10" style="padding:32px;text-align:center;color:var(--text-muted);">
+            <i data-lucide="inbox" style="width:36px;height:36px;margin-bottom:8px;opacity:0.5;"></i>
+            <p style="margin:0;font-size:0.95rem;">{% translate "No credit transactions or payments recorded for this customer in this period." %}</p>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot style="background:rgba(255,255,255,0.03);border-top:2px solid var(--border-color, rgba(255,255,255,0.15));font-weight:700;">
+        <tr>
+          <td colspan="5" style="padding:14px 14px;color:var(--text-main);text-transform:uppercase;">{% translate "Period Totals & Closing Balance" %}</td>
+          <td style="padding:14px 12px;text-align:right;font-family:monospace;color:var(--accent-blue, #00c8ff);">{{ total_billed_litres|floatformat:3 }} L</td>
+          <td></td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--accent-red, #ef4444);">₹ {{ total_credit_sales|floatformat:2 }}</td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--accent-green, #10b981);">₹ {{ total_payments_received|floatformat:2 }}</td>
+          <td style="padding:14px 16px;text-align:right;font-family:monospace;font-size:1rem;color:var(--text-main);">₹ {{ closing_balance|floatformat:2 }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

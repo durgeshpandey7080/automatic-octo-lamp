@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Closing Report · {{ report_date|date:"d/m/Y" }} · {{ station_name }}</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 12mm 10mm 12mm 10mm;
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-size: 11px;
+            color: #0f172a;
+            background: #f8fafc;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 820px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+        .action-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #0b2545;
+            color: #ffffff;
+            padding: 10px 16px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        .action-bar a, .action-bar button {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #1e3a8a;
+            color: #ffffff;
+            border: 1px solid #3b82f6;
+            padding: 6px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 4px;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .action-bar a:hover, .action-bar button:hover {
+            background: #2563eb;
+        }
+        .action-bar .btn-secondary {
+            background: rgba(255,255,255,0.15);
+            border-color: rgba(255,255,255,0.3);
+        }
+        .action-bar .btn-secondary:hover {
+            background: rgba(255,255,255,0.25);
+        }
+        .report-header {
+            text-align: center;
+            border-bottom: 2px solid #0b2545;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+        }
+        .report-header h1 {
+            font-size: 18px;
+            font-weight: 800;
+            color: #0b2545;
+            margin: 0 0 3px 0;
+            letter-spacing: 0.5px;
+        }
+        .report-header h2 {
+            font-size: 13px;
+            font-weight: 600;
+            color: #475569;
+            margin: 0 0 4px 0;
+        }
+        .report-header p {
+            font-size: 10px;
+            color: #64748b;
+            margin: 0;
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-bottom: 14px;
+        }
+        .meta-item {
+            font-size: 10.5px;
+        }
+        .meta-item strong {
+            color: #475569;
+            font-weight: 600;
+        }
+        .section-title {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #0b2545;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            margin: 12px 0 6px 0;
+            border-bottom: 1px solid #cbd5e1;
+            padding-bottom: 3px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10px;
+            margin-bottom: 12px;
+        }
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 4px 6px;
+            text-align: left;
+        }
+        th {
+            background: #0b2545;
+            color: #ffffff;
+            font-weight: 700;
+            text-align: center;
+            font-size: 9.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .center { text-align: center; }
+        .right { text-align: right; }
+        .bold { font-weight: 700; }
+        .total-row {
+            background: #e2e8f0;
+            font-weight: 700;
+        }
+        .summary-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .summary-box {
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .summary-header {
+            background: #f1f5f9;
+            font-weight: 700;
+            font-size: 10.5px;
+            color: #0b2545;
+            padding: 5px 8px;
+            border-bottom: 1px solid #cbd5e1;
+            text-transform: uppercase;
+        }
+        .summary-table {
+            margin-bottom: 0;
+            font-size: 10px;
+        }
+        .summary-table td {
+            padding: 3.5px 8px;
+            border-top: none;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .summary-table tr:last-child td {
+            border-bottom: none;
+            font-weight: 700;
+            background: #f8fafc;
+        }
+        .signatures {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 16px;
+            margin-top: 28px;
+            text-align: center;
+        }
+        .sig-line {
+            border-top: 1px solid #0f172a;
+            padding-top: 5px;
+            font-size: 10px;
+            font-weight: 600;
+            color: #334155;
+        }
+        @media print {
+            body {
+                background: #ffffff;
+                padding: 0;
+            }
+            .container {
+                border: none;
+                box-shadow: none;
+                padding: 0;
+                max-width: 100%;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .action-bar {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="action-bar no-print">
+        <div>
+            <strong>Daily Report Print Preview</strong> &nbsp;|&nbsp; 
+            <span>{{ report_date|date:"l, d F Y" }}</span>
+        </div>
+        <div style="display:flex; gap: 8px;">
+            <button onclick="window.print()">🖨️ Print Sheet</button>
+            <a href="{% url 'print_daily_pdf' %}?date={{ report_date|date:'Y-m-d' }}" target="_blank">📄 Download PDF</a>
+            <a href="{% url 'print_daily_xlsx' %}?date={{ report_date|date:'Y-m-d' }}">📊 Download Excel</a>
+            <a class="btn-secondary" href="{% url 'daily_closing' %}?date={{ report_date|date:'Y-m-d' }}">← Back to Daily View</a>
+        </div>
+    </div>
+
+    <div class="report-header">
+        <h1>{{ station_name|upper }}</h1>
+        <h2>DAILY CLOSING &amp; BUSINESS RECONCILIATION REPORT</h2>
+        <p>Hindustan Petroleum Corporation Limited (HPCL) · Station: {{ station_code|upper }}</p>
+    </div>
+
+    <div class="meta-grid">
+        <div class="meta-item"><strong>Business Date:</strong> {{ report_date|date:"d/m/Y" }}</div>
+        <div class="meta-item"><strong>Shifts Recorded:</strong> {{ rep.shifts_count }} / 2 shifts</div>
+        <div class="meta-item"><strong>Readings Recorded:</strong> {{ rep.readings_count }} / 16 nozzles</div>
+        <div class="meta-item"><strong>Status:</strong> {% if rep.complete %}Day Complete{% else %}Incomplete{% endif %}</div>
+        <div class="meta-item" style="grid-column: span 2;"><strong>Testing Fuel Dispensed:</strong> {{ rep.testing_litres|floatformat:3 }} L</div>
+        <div class="meta-item" style="grid-column: span 2;"><strong>Report Generated:</strong> {{ now|date:"d/m/Y H:i:s" }}</div>
+    </div>
+
+    <div class="section-title">1. Fuel &amp; Product Sales Breakdown</div>
+    <table>
+        <thead>
+            <tr>
+                <th>Product Description</th>
+                <th>Volume Sold (L)</th>
+                <th>Gross Fuel Sales (₹)</th>
+                <th>Lubes / Other (₹)</th>
+                <th>Approved Discounts (₹)</th>
+                <th>Net Revenue Due (₹)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td class="bold">MS (Motor Spirit / Petrol)</td>
+                <td class="right">{{ rep.fuel.PETROL.litres|floatformat:3 }} L</td>
+                <td class="right">₹{{ rep.fuel.PETROL.amount|floatformat:2 }}</td>
+                <td class="center">—</td>
+                <td class="center">—</td>
+                <td class="right bold">₹{{ rep.fuel.PETROL.amount|floatformat:2 }}</td>
+            </tr>
+            <tr>
+                <td class="bold">HSD (High Speed Diesel)</td>
+                <td class="right">{{ rep.fuel.DIESEL.litres|floatformat:3 }} L</td>
+                <td class="right">₹{{ rep.fuel.DIESEL.amount|floatformat:2 }}</td>
+                <td class="center">—</td>
+                <td class="center">—</td>
+                <td class="right bold">₹{{ rep.fuel.DIESEL.amount|floatformat:2 }}</td>
+            </tr>
+            <tr>
+                <td class="bold">Lubricants &amp; Specialities</td>
+                <td class="center">—</td>
+                <td class="center">—</td>
+                <td class="right">₹{{ rep.lube_total|floatformat:2 }}</td>
+                <td class="center">—</td>
+                <td class="right bold">₹{{ rep.lube_total|floatformat:2 }}</td>
+            </tr>
+            <tr>
+                <td class="bold">Other Operating Income</td>
+                <td class="center">—</td>
+                <td class="center">—</td>
+                <td class="right">₹{{ rep.income_total|floatformat:2 }}</td>
+                <td class="center">—</td>
+                <td class="right bold">₹{{ rep.income_total|floatformat:2 }}</td>
+            </tr>
+            <tr class="total-row">
+                <td class="bold">TOTAL REVENUE / SALES</td>
+                <td class="right bold">{{ rep.fuel.PETROL.litres|add:rep.fuel.DIESEL.litres|floatformat:3 }} L</td>
+                <td class="right bold">₹{{ rep.fuel.PETROL.amount|add:rep.fuel.DIESEL.amount|floatformat:2 }}</td>
+                <td class="right bold">₹{{ rep.lube_total|add:rep.income_total|floatformat:2 }}</td>
+                <td class="right bold">- ₹{{ rep.discount_total|floatformat:2 }}</td>
+                <td class="right bold" style="font-size:11px;">₹{{ rep.net_sales|floatformat:2 }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="summary-container">
+        <div class="summary-box">
+            <div class="summary-header">Collections &amp; Settlement</div>
+            <table class="summary-table">
+                <tr><td>Cash Received on Handovers</td><td class="right bold">₹{{ rep.totals.cash_received|floatformat:2 }}</td></tr>
+                <tr><td>Digital UPI (PhonePe / Paytm)</td><td class="right">₹{{ rep.totals.upi|add:rep.totals.paytm_business|add:rep.totals.phonepe_business|floatformat:2 }}</td></tr>
+                <tr><td>Drive Track Plus (HPCL)</td><td class="right">₹{{ rep.totals.drivetrack_plus|floatformat:2 }}</td></tr>
+                <tr><td>Card Payments (POS)</td><td class="right">₹{{ rep.totals.card|floatformat:2 }}</td></tr>
+                <tr><td>Customer Credit Sales</td><td class="right">₹{{ rep.totals.credit_sales|floatformat:2 }}</td></tr>
+                <tr><td>Operating Expenses / Vouchers</td><td class="right">₹{{ rep.expense_total|floatformat:2 }}</td></tr>
+                <tr><td>Cash Shortages (Deducted)</td><td class="right" style="color:#b91c1c;">₹{{ rep.totals.shortage|floatformat:2 }}</td></tr>
+                <tr><td>Cash Excess Recorded</td><td class="right" style="color:#166534;">₹{{ rep.totals.excess|floatformat:2 }}</td></tr>
+            </table>
+        </div>
+
+        <div class="summary-box">
+            <div class="summary-header">Banking &amp; Movements</div>
+            <table class="summary-table">
+                <tr><td>Debtor Repayments (Collections)</td><td class="right bold">₹{{ rep.repayment_total|floatformat:2 }}</td></tr>
+                <tr><td>&nbsp; ↳ Of which Cash Repayments</td><td class="right">₹{{ rep.repayment_cash|floatformat:2 }}</td></tr>
+                <tr><td>Supplier Purchase Payments</td><td class="right">₹{{ rep.supplier_payments|length }} vouchers</td></tr>
+                <tr><td>Salary Payments Issued</td><td class="right">₹{{ rep.salary_paid_total|floatformat:2 }}</td></tr>
+                <tr><td>Staff Advances Issued</td><td class="right">₹{{ rep.advance_paid_total|floatformat:2 }}</td></tr>
+                <tr><td>Shortages Recovered</td><td class="right">₹{{ rep.shortage_recovered_total|floatformat:2 }}</td></tr>
+                <tr><td>Cash Float / Office Inflow</td><td class="right">₹{{ rep.cash_in|floatformat:2 }}</td></tr>
+            </table>
+        </div>
+    </div>
+
+    <div class="section-title">2. Tank Physical Stock &amp; Closing Dips</div>
+    <table>
+        <thead>
+            <tr>
+                <th>Tank Identifier</th>
+                <th>Fuel</th>
+                <th>Tank Capacity</th>
+                <th>Calculated Book Stock</th>
+                <th>Shift 2 Closing Dip</th>
+                <th>Variance (Physical − Book)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rep.stocks %}
+            <tr>
+                <td class="bold">{{ row.tank.name }}</td>
+                <td class="center">{{ row.tank.fuel }}</td>
+                <td class="right">{{ row.tank.capacity_litres|floatformat:0 }} L</td>
+                <td class="right">
+                    {% if row.stock %}{{ row.stock.expected|floatformat:3 }} L{% else %}Opening stock not set{% endif %}
+                </td>
+                <td class="right">
+                    {% if row.dip %}{{ row.dip.physical_litres|floatformat:3 }} L{% else %}Not recorded{% endif %}
+                </td>
+                <td class="right bold">
+                    {% if row.dip %}{{ row.dip.variance|floatformat:3 }} L{% else %}—{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="center">No storage tanks configured.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="signatures">
+        <div class="sig-line">Shift 1 Supervisor Signature</div>
+        <div class="sig-line">Shift 2 Supervisor Signature</div>
+        <div class="sig-line">Manager / Owner Sign &amp; Seal</div>
+    </div>
+</div>
+
+</body>
+</html>

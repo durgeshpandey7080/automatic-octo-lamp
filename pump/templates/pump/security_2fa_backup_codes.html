@@ -1,0 +1,31 @@
+{% extends 'pump/base.html' %}{% load i18n %}{% block content %}
+<div style="max-width:540px;margin:30px auto;padding:32px;background:var(--panel-bg,#fff);border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);border:1px solid var(--border,#e2e8f0)">
+  <div style="text-align:center;margin-bottom:20px">
+    <div style="font-size:2.8rem;margin-bottom:8px">📋</div>
+    <h1 style="font-size:1.4rem;margin:0 0 6px">{% translate "Save Your Emergency Backup Codes" %}</h1>
+    <p style="color:#d97706;font-size:0.85rem;margin:0;font-weight:700">
+      {% translate "IMPORTANT: Store these one-time codes safely. They can log you in if you lose access to your phone." %}
+    </p>
+  </div>
+
+  <div style="background:#f8fafc;padding:20px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:24px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-family:monospace;font-size:1.15rem;font-weight:800;letter-spacing:0.1em;text-align:center">
+      {% for code in backup_codes %}
+      <div style="background:#fff;padding:8px;border-radius:4px;border:1px dashed #94a3b8;user-select:all">
+        {{ code }}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div style="font-size:0.85rem;color:var(--muted,#64748b);line-height:1.6;margin-bottom:24px">
+    <p>• {% translate "Each code can only be used once." %}</p>
+    <p>• {% translate "Treat these codes like your master password." %}</p>
+    <p>• {% translate "Print or write them down and keep them in a secure physical location." %}</p>
+  </div>
+
+  <a href="{% if user.is_superuser %}{% url 'owner_dashboard' %}{% else %}{% url 'entry' %}{% endif %}" class="button" style="display:block;text-align:center;padding:12px;font-size:1rem;font-weight:700">
+    {% translate "I Have Saved My Codes → Proceed" %}
+  </a>
+</div>
+{% endblock %}

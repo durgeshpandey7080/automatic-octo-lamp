@@ -1,0 +1,67 @@
+{% extends 'pump/base.html' %}{% load i18n %}{% block content %}
+<div class="page-heading">
+  <div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="badge" style="background:var(--danger);color:#fff;font-weight:700;padding:3px 8px;border-radius:4px;font-size:0.75rem;">ADMIN DELETE</span>
+      <p class="eyebrow" style="color:var(--danger);margin:0;">{% translate "RECORD DELETION" %}</p>
+    </div>
+    <h1 style="margin-top:6px;color:var(--danger);">{{ title }}</h1>
+    <p class="subheading">{{ warning_message }}</p>
+  </div>
+  <div class="action-row">
+    <a class="button button-secondary" href="{{ back_url }}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
+      {% translate "← Cancel / Keep Record" %}
+    </a>
+  </div>
+</div>
+
+<section class="panel" style="max-width:700px;margin:0 auto 30px;border-top:4px solid var(--danger);">
+  <div class="panel-heading" style="border-bottom:1px solid var(--border);padding-bottom:14px;">
+    <div>
+      <h2>{% translate "Record Summary to be Removed" %}</h2>
+      <p class="muted">{% translate "Verify details before confirming. Deletion cannot be automatically undone." %}</p>
+    </div>
+  </div>
+
+  <div style="padding:20px;">
+    <table class="report-table" style="margin-bottom:20px;">
+      <tbody>
+        {% for label, val in details %}
+        <tr>
+          <th style="width:35%;color:var(--text-muted);">{{ label }}</th>
+          <td style="font-weight:600;color:var(--text-main);">{{ val }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <form method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+      <div class="error-banner" role="alert" style="margin-bottom:16px;padding:12px 16px;background:rgba(239, 68, 68, 0.1);border:1px solid var(--danger);border-radius:6px;color:var(--danger);font-weight:600;">
+        {{ form.non_field_errors }}
+      </div>
+      {% endif %}
+
+      <div style="background:rgba(239, 68, 68, 0.08);border:1px solid rgba(239, 68, 68, 0.3);border-radius:8px;padding:16px;margin-bottom:20px;">
+        <label for="{{ form.reason.id_for_label }}" style="font-weight:700;font-size:0.9rem;color:var(--danger);margin-bottom:6px;display:flex;align-items:center;gap:6px;">
+          <i data-lucide="alert-triangle" style="width:16px;height:16px;"></i>
+          {% translate "Mandatory Deletion Reason for Audit Trail" %}
+        </label>
+        {{ form.reason }}
+        {{ form.reason.errors }}
+        <small style="color:var(--text-muted);display:block;margin-top:4px;">{{ form.reason.help_text }}</small>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding-top:16px;">
+        <a href="{{ back_url }}" class="button button-secondary">{% translate "Cancel / Keep Record" %}</a>
+        <button type="submit" class="button" style="background:var(--danger);color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+          <i data-lucide="trash-2" style="width:16px;height:16px;"></i>
+          {% translate "Permanently Delete Record →" %}
+        </button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

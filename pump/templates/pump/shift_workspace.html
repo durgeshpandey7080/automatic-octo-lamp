@@ -1,5 +1,399 @@
-{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}<div class="page-heading"><div><p class="eyebrow">{% translate "DAILY WORK, IN ORDER" %}</p><h1>{% translate "Shift workspace" %}</h1><p class="subheading">{{ station_name }} {% translate "· Meter sales, credit, expenses and collections in one place." %}</p></div><a class="button" href="{% url 'entry' %}#shift-entry">{% translate "Enter next shift ↗" %}</a></div>
-<p><a class="button button-secondary" href="{% url 'daily_workbench' %}{% if shift %}?date={{ shift.date|date:'Y-m-d' }}{% endif %}">{% translate "Daily workbench · Both shifts" %}</a></p><div class="workflow-steps"><div><b>01</b><strong>{% translate "Record readings" %}</strong><small>{% translate "Opening, closing, rate & salesperson" %}</small></div><div><b>02</b><strong>{% translate "Add shift details" %}</strong><small>{% translate "Lubes, customer credit & expenses" %}</small></div><div><b>03</b><strong>{% translate "Settle collections" %}</strong><small>{% translate "Cash, Paytm, PhonePe & card" %}</small></div><div><b>04</b><strong>{% translate "Review the day" %}</strong><small>{% translate "Handovers, shortages & closing report" %}</small></div></div>
-<section class="panel"><div class="panel-heading"><div><h2>{% translate "Choose a recorded shift" %}</h2><p class="muted">{% translate "Save all eight nozzle readings first. Each salesperson's entries link to this shift." %}</p></div></div><form method="get" class="handover-filter"><div class="field">{{ shift_form.shift.label_tag }}{{ shift_form.shift }}{{ shift_form.shift.errors }}</div><button class="button button-secondary">{% translate "Open workspace" %}</button></form></section>
-{% if shift %}<div class="summary-heading"><h2>{{ shift }}</h2><a href="{% url 'daily_closing' %}?date={{ shift.date|date:'Y-m-d' }}">{% translate "View this day's report ↗" %}</a></div><div class="explainer">{{ pending_count }} {% translate "handover" %}{{ pending_count|pluralize }} {% translate "pending · Assigned net sales:" %} <strong>Rs {{ workspace_total|floatformat:2 }}</strong><p>{% translate "Add shift details before recording handover. Saved handovers lock further linked entries. Credit allocations do not add sales again." %}</p></div>
-{% for row in work_rows %}<section class="panel"><div class="panel-heading"><div><p class="eyebrow">{% translate "SALESPERSON" %}</p><h2>{{ row.person }}</h2></div>{% if row.receipt %}<span class="status-tag {{ row.receipt.status|lower }}">{{ row.receipt.status }} {% translate "· Handover saved" %}</span>{% else %}<span class="status-tag pending">{% translate "Awaiting handover" %}</span>{% endif %}</div>{% if row.unavailable %}<div class="ledger-guidance">{% translate "Some readings lack prices or salesperson assignments. Check shift history before settlement." %}</div>{% else %}<div class="workspace-stats"><div><small>{% translate "Petrol" %}</small><strong>{{ row.sales.petrol_litres|floatformat:3 }} L</strong></div><div><small>{% translate "Diesel" %}</small><strong>{{ row.sales.diesel_litres|floatformat:3 }} L</strong></div><div><small>{% translate "Lube sales" %}</small><strong>Rs {{ row.sales.lube_amount|floatformat:2 }}</strong></div><div><small>{% translate "Net sales" %}</small><strong>Rs {{ row.sales.amount|floatformat:2 }}</strong></div></div><div class="ledger-guidance">{% translate "Gross sales: Rs" %} {{ row.sales.gross_amount|floatformat:2 }} {% translate "· Discounts: Rs" %} {{ row.sales.discount_amount|floatformat:2 }}<br>{% translate "Other income: Rs" %} {{ row.sales.income_amount|floatformat:2 }}<br>{% translate "Linked debtor credit: Rs" %} {{ row.credit|floatformat:2 }} {% translate "· Linked shift expenses: Rs" %} {{ row.expenses|floatformat:2 }}{% if row.receipt %}<br>{% translate "Cash submitted to" %} {{ row.receipt.submitted_to }}: <strong>Rs {{ row.receipt.cash_received|floatformat:2 }}</strong> · {{ row.receipt.status }} Rs {{ row.receipt.difference_amount|floatformat:2 }}{% endif %}</div>{% endif %}<div class="workspace-actions">{% if not row.receipt and not row.unavailable %}{% if request.user.is_superuser %}<a class="button button-secondary" href="{% url 'discount_add' shift.pk row.person.pk %}">{% translate "Approve discount" %}</a>{% endif %}<a class="button button-secondary" href="{% url 'lube_sale_add' %}?shift={{ shift.pk }}&amp;salesperson={{ row.person.pk }}">{% translate "Add lube sale" %}</a><a class="button button-secondary" href="{% url 'credit_sale_add' %}?shift={{ shift.pk }}&amp;salesperson={{ row.person.pk }}">{% translate "Add customer credit" %}</a><a class="button button-secondary" href="{% url 'expense_add' %}?shift={{ shift.pk }}&amp;salesperson={{ row.person.pk }}">{% translate "Add expense" %}</a>{% endif %}<a class="button" href="{% url 'handover_detail' shift.pk row.person.pk %}">{% if row.receipt %}{% translate "View handover" %}{% else %}{% translate "Record collections & handover" %}{% endif %} ↗</a></div></section>{% empty %}<div class="empty-state"><h2>{% translate "No assigned salespeople" %}</h2><p>{% translate "Review the shift readings and salesperson assignments." %}</p></div>{% endfor %}{% else %}<section class="panel"><div class="empty-state"><h2>{% translate "Start with the nozzle readings" %}</h2><p>{% translate "Record your first completed shift to open a salesperson workspace." %}</p><a class="button" href="{% url 'entry' %}#shift-entry">{% translate "Enter shift readings" %}</a></div></section>{% endif %}{% if workspace_discounts %}<section class="panel"><h2>{% translate "Discount history" %}</h2>{% for d in workspace_discounts %}<div class="ledger-guidance">{{ d.salesperson }} {% translate "· Rs" %} {{ d.amount }} · {{ d.reason }} · {{ d.recorded_by }} · {% if d.voided %}{% translate "Reversed" %}{% else %}{% translate "Approved" %}{% if request.user.is_superuser %}<form method="post" action="{% url 'discount_reverse' d.pk %}">{% csrf_token %}<label>{% translate "Reversal reason" %} <input name="reason" required minlength="10" maxlength="500"></label><button class="button button-secondary">{% translate "Reverse discount" %}</button></form>{% endif %}{% endif %}</div>{% endfor %}</section>{% endif %}{% endblock %}
+{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
+<div class="page-heading">
+  <div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="badge" style="background:var(--primary);color:#fff;font-weight:700;padding:3px 8px;border-radius:4px;font-size:0.75rem;">STAGE 1-4</span>
+      <p class="eyebrow" style="margin:0;color:var(--primary);">{% translate "FORECOURT SHIFT MANAGEMENT" %}</p>
+    </div>
+    <h1 style="margin-top:6px;">{% if shift %}{{ shift }} · {% endif %}{% translate "Shift Operations Hub" %}</h1>
+    <p class="subheading">{% translate "Meter sales, salesperson collections, customer credit, and balance reconciliation in one unified cockpit." %}</p>
+  </div>
+  {% if shift %}
+  <div class="action-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <a class="button" href="{% url 'shift_reconcile' shift.id %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="scale" style="width:16px;height:16px;"></i>
+      {% translate "Reconcile & Close Shift ➔" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'print_shift_sheet' shift.id %}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="printer" style="width:15px;height:15px;"></i>
+      {% translate "A4 Sheet" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'print_shift_pdf' shift.id %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="file-text" style="width:15px;height:15px;"></i>
+      {% translate "PDF" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'print_shift_xlsx' shift.id %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="sheet" style="width:15px;height:15px;"></i>
+      {% translate "Excel" %}
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Shift Selector: Date and Shift Selected Separately -->
+<section class="panel" style="margin-bottom:20px;padding:18px 24px;border-radius:12px;background:var(--card-bg);border:1px solid var(--border);">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2 style="font-size:1.05rem;margin:0;display:flex;align-items:center;gap:8px;">
+        <i data-lucide="calendar-check" style="width:18px;height:18px;color:var(--primary);"></i>
+        {% translate "Shift Selection (Date & Shift Separated)" %}
+      </h2>
+      <p class="muted" style="margin:2px 0 0;font-size:0.825rem;">
+        {% translate "Select the business date and shift number separately to open that forecourt workspace." %}
+      </p>
+    </div>
+    {% if shift %}
+    <span class="badge" style="background:rgba(0,200,255,0.12);color:var(--primary);font-weight:700;font-size:0.85rem;padding:5px 12px;border-radius:6px;display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="check" style="width:14px;height:14px;"></i>
+      {{ shift.date|date:"d M Y" }} · {% translate "Shift" %} {{ shift.number }}
+    </span>
+    {% endif %}
+  </div>
+
+  <form method="get" class="handover-filter" style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;">
+    <!-- 1. Separate Date Picker -->
+    <div class="field" style="margin:0;flex:1;min-width:200px;">
+      <label for="id_shift_date" style="font-weight:600;font-size:0.85rem;color:var(--text-muted);margin-bottom:6px;display:block;">
+        <i data-lucide="calendar" style="width:14px;height:14px;vertical-align:middle;margin-right:4px;"></i>
+        {% translate "Business Date" %}
+      </label>
+      <input type="date" name="date" id="id_shift_date" class="forecourt-input" value="{% if shift %}{{ shift.date|date:'Y-m-d' }}{% elif shift_form.date.value %}{{ shift_form.date.value|date:'Y-m-d'|default:shift_form.date.value }}{% endif %}" required style="height:40px;">
+      {{ shift_form.date.errors }}
+    </div>
+
+    <!-- 2. Separate Shift Selector -->
+    <div class="field" style="margin:0;width:190px;">
+      <label for="id_shift_number" style="font-weight:600;font-size:0.85rem;color:var(--text-muted);margin-bottom:6px;display:block;">
+        <i data-lucide="clock" style="width:14px;height:14px;vertical-align:middle;margin-right:4px;"></i>
+        {% translate "Shift" %}
+      </label>
+      <select name="shift_number" id="id_shift_number" class="forecourt-select" style="height:40px;">
+        <option value="1" {% if shift.number == 1 or shift_form.shift_number.value == 1 or shift_form.shift_number.value == '1' %}selected{% endif %}>
+          {% translate "Shift 1 (Day)" %}
+        </option>
+        <option value="2" {% if shift.number == 2 or shift_form.shift_number.value == 2 or shift_form.shift_number.value == '2' %}selected{% endif %}>
+          {% translate "Shift 2 (Night)" %}
+        </option>
+      </select>
+      {{ shift_form.shift_number.errors }}
+    </div>
+
+    <!-- Hidden compatibility field (auto-populated when shift loaded) -->
+    {% if shift %}
+    <input type="hidden" name="shift" value="{{ shift.pk }}">
+    {% endif %}
+
+    <!-- Action Buttons -->
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="button" type="submit" style="height:40px;display:inline-flex;align-items:center;gap:6px;padding:0 18px;font-weight:600;">
+        <i data-lucide="search" style="width:15px;height:15px;"></i>
+        {% translate "Open Shift Workspace" %}
+      </button>
+      <a class="button button-secondary" href="{% url 'daily_workbench' %}{% if shift %}?date={{ shift.date|date:'Y-m-d' }}{% endif %}" style="height:40px;display:inline-flex;align-items:center;gap:6px;">
+        <i data-lucide="layers" style="width:14px;height:14px;"></i>
+        {% translate "Daily Workbench" %}
+      </a>
+    </div>
+  </form>
+
+  {% if shift_form.non_field_errors %}
+  <div style="margin-top:12px;color:var(--danger);font-size:0.85rem;">
+    {{ shift_form.non_field_errors }}
+  </div>
+  {% endif %}
+</section>
+
+{% if shift %}
+<!-- 4-Stage Operational Progress Stepper -->
+<div class="workflow-steps" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:12px;margin-bottom:24px;">
+  <!-- Stage 1 -->
+  <div style="background:var(--subtle);padding:14px;border-radius:8px;border-left:4px solid {% if readings_count >= 8 %}var(--success){% else %}var(--warning){% endif %};">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-size:0.75rem;font-weight:700;color:var(--text-muted);">{% translate "STAGE 1" %}</span>
+      <span class="status-tag {% if readings_count >= 8 %}success{% else %}warning{% endif %}" style="font-size:0.75rem;">
+        {% if readings_count >= 8 %}✓ {% translate "Complete" %}{% else %}⏳ {% translate "Incomplete" %}{% endif %}
+      </span>
+    </div>
+    <strong style="display:block;font-size:0.95rem;color:var(--text-main);">{% translate "Nozzle Readings" %}</strong>
+    <p style="margin:4px 0 8px;font-size:0.85rem;color:var(--text-muted);font-variant-numeric:tabular-nums;">
+      {{ readings_count }}/8 {% translate "nozzles" %} · {{ total_litres|floatformat:3 }} L
+    </p>
+    <a href="{% url 'entry' %}#shift-entry" style="font-size:0.8rem;color:var(--primary);font-weight:600;text-decoration:none;">
+      {% translate "Edit / Enter Readings →" %}
+    </a>
+  </div>
+
+  <!-- Stage 2 -->
+  <div style="background:var(--subtle);padding:14px;border-radius:8px;border-left:4px solid var(--success);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-size:0.75rem;font-weight:700;color:var(--text-muted);">{% translate "STAGE 2" %}</span>
+      <span class="status-tag success" style="font-size:0.75rem;">✓ {% translate "Assigned" %}</span>
+    </div>
+    <strong style="display:block;font-size:0.95rem;color:var(--text-main);">{% translate "Forecourt Duty" %}</strong>
+    <p style="margin:4px 0 8px;font-size:0.85rem;color:var(--text-muted);">
+      {{ work_rows|length }} {% translate "operators on shift" %}
+    </p>
+    {% if user.is_staff or user.is_superuser %}
+    <a href="{% url 'duty_add' %}" style="font-size:0.8rem;color:var(--primary);font-weight:600;text-decoration:none;">
+      {% translate "Forecourt Duty Roster →" %}
+    </a>
+    {% endif %}
+  </div>
+
+  <!-- Stage 3 -->
+  <div style="background:var(--subtle);padding:14px;border-radius:8px;border-left:4px solid {% if pending_count == 0 %}var(--success){% else %}var(--warning){% endif %};">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-size:0.75rem;font-weight:700;color:var(--text-muted);">{% translate "STAGE 3" %}</span>
+      <span class="status-tag {% if pending_count == 0 %}success{% else %}warning{% endif %}" style="font-size:0.75rem;">
+        {% if pending_count == 0 %}✓ {% translate "Settled" %}{% else %}⏳ {% translate "Pending" %}{% endif %}
+      </span>
+    </div>
+    <strong style="display:block;font-size:0.95rem;color:var(--text-main);">{% translate "Cash Handovers" %}</strong>
+    <p style="margin:4px 0 8px;font-size:0.85rem;color:var(--text-muted);">
+      {% if pending_count == 0 %}{% translate "All handovers recorded" %}{% else %}{% translate "Awaiting staff submission" %}{% endif %}
+    </p>
+    <a href="{% url 'handovers' %}?shift={{ shift.id }}" style="font-size:0.8rem;color:var(--primary);font-weight:600;text-decoration:none;">
+      {% translate "All Staff Handovers →" %}
+    </a>
+  </div>
+
+  <!-- Stage 4 -->
+  <div style="background:var(--subtle);padding:14px;border-radius:8px;border-left:4px solid {% if is_balanced %}var(--success){% else %}var(--primary){% endif %};">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-size:0.75rem;font-weight:700;color:var(--text-muted);">{% translate "STAGE 4" %}</span>
+      <span class="status-tag {% if is_balanced %}success{% else %}info{% endif %}" style="font-size:0.75rem;">
+        {% if is_balanced %}✓ {% translate "Balanced" %}{% else %}⚖️ {% translate "Audit" %}{% endif %}
+      </span>
+    </div>
+    <strong style="display:block;font-size:0.95rem;color:var(--text-main);">{% translate "Reconciliation" %}</strong>
+    <p style="margin:4px 0 8px;font-size:0.85rem;color:var(--text-muted);font-variant-numeric:tabular-nums;">
+      {% if is_balanced %}{% translate "Perfect balance achieved" %}{% else %}{% translate "Check shift balance" %}{% endif %}
+    </p>
+    <a href="{% url 'shift_reconcile' shift.id %}" style="font-size:0.8rem;color:var(--primary);font-weight:600;text-decoration:none;">
+      {% translate "Reconciliation Matrix →" %}
+    </a>
+  </div>
+</div>
+
+<!-- Shift Financial KPI Strip -->
+<div class="metrics" style="margin-bottom:24px;">
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Net Shift Sales" %}
+      <span class="metric-icon blue"><i data-lucide="indian-rupee" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">₹ {{ workspace_total|floatformat:2 }}</p>
+    <p class="metric-foot">{% translate "Total revenue from nozzle meters and lubes" %}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Petrol (MS) Sold" %}
+      <span class="metric-icon teal"><i data-lucide="fuel" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">{{ petrol_litres|floatformat:3 }} <small>L</small></p>
+    <p class="metric-foot">{% translate "4 Petrol nozzles combined" %}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Diesel (HSD) Sold" %}
+      <span class="metric-icon amber"><i data-lucide="fuel" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">{{ diesel_litres|floatformat:3 }} <small>L</small></p>
+    <p class="metric-foot">{% translate "4 Diesel nozzles combined" %}</p>
+  </article>
+
+  <article class="metric" style="border-left:4px solid var(--success);">
+    <div class="metric-label">
+      {% translate "Collections Accounted" %}
+      <span class="metric-icon green"><i data-lucide="wallet" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value" style="color:var(--success);">₹ {{ total_collected|floatformat:2 }}</p>
+    <p class="metric-foot">{% translate "Cash" %} ₹ {{ total_cash_submitted|floatformat:2 }} · {% translate "Drive Track" %} ₹ {{ total_drivetrack|floatformat:2 }}</p>
+  </article>
+</div>
+
+<!-- Forecourt Operator Settlement Ledger Cards -->
+<div class="panel-heading" style="margin-bottom:12px;">
+  <div>
+    <h2>{% translate "Salesperson Forecourt Ledger & Handovers" %}</h2>
+    <p class="muted">{% translate "Review fuel volumes, lube sales, and record cash handovers for each operator." %}</p>
+  </div>
+</div>
+
+<div class="operator-cards" style="display:flex;flex-direction:column;gap:16px;margin-bottom:30px;">
+  {% for row in work_rows %}
+  <section class="panel" style="padding:20px;border-radius:10px;background:var(--card-bg);border:1px solid var(--border);">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:16px;">
+      <div>
+        <p class="eyebrow" style="margin:0 0 4px;">{% translate "OPERATOR" %}</p>
+        <h2 style="margin:0;font-size:1.3rem;">{{ row.person }}</h2>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        {% if row.receipt %}
+          <span class="status-tag {% if row.receipt.status == 'Balanced' %}success{% else %}danger{% endif %}" style="font-size:0.85rem;padding:4px 10px;">
+            ✓ {{ row.receipt.status }} {% translate "· Handover Saved" %}
+          </span>
+          {% if user.is_superuser %}
+          <a href="{% url 'admin_handover_edit' row.receipt.pk %}" class="button button-secondary" style="padding:4px 8px;font-size:0.8rem;" title="{% translate 'Admin Edit' %}">
+            ✏️ {% translate "Edit" %}
+          </a>
+          {% endif %}
+        {% else %}
+          <span class="status-tag pending" style="font-size:0.85rem;padding:4px 10px;">
+            ⏳ {% translate "Awaiting Handover" %}
+          </span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if row.unavailable %}
+    <div class="error-banner" style="padding:12px 16px;border-radius:6px;background:rgba(239, 68, 68, 0.1);color:var(--danger);font-weight:600;">
+      {% translate "Some nozzle readings lack prices or salesperson assignments. Check shift readings before recording handover." %}
+    </div>
+    {% else %}
+    <!-- Sales Metrics for Operator -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:12px;margin-bottom:16px;background:var(--subtle);padding:12px 16px;border-radius:8px;">
+      <div>
+        <span style="font-size:0.75rem;color:var(--text-muted);display:block;">{% translate "Petrol (MS)" %}</span>
+        <strong style="font-size:1.05rem;color:var(--text-main);font-variant-numeric:tabular-nums;">{{ row.sales.petrol_litres|floatformat:3 }} L</strong>
+      </div>
+      <div>
+        <span style="font-size:0.75rem;color:var(--text-muted);display:block;">{% translate "Diesel (HSD)" %}</span>
+        <strong style="font-size:1.05rem;color:var(--text-main);font-variant-numeric:tabular-nums;">{{ row.sales.diesel_litres|floatformat:3 }} L</strong>
+      </div>
+      <div>
+        <span style="font-size:0.75rem;color:var(--text-muted);display:block;">{% translate "Lube Sales" %}</span>
+        <strong style="font-size:1.05rem;color:var(--text-main);font-variant-numeric:tabular-nums;">₹ {{ row.sales.lube_amount|floatformat:2 }}</strong>
+      </div>
+      <div>
+        <span style="font-size:0.75rem;color:var(--text-muted);display:block;">{% translate "Net Sales Due" %}</span>
+        <strong style="font-size:1.15rem;color:var(--primary);font-variant-numeric:tabular-nums;">₹ {{ row.sales.amount|floatformat:2 }}</strong>
+      </div>
+    </div>
+
+    <!-- Settlement Details & Breakdown -->
+    <div style="font-size:0.875rem;color:var(--text-muted);line-height:1.6;margin-bottom:16px;">
+      {% translate "Gross sales:" %} ₹ {{ row.sales.gross_amount|floatformat:2 }} · 
+      {% translate "Discounts:" %} ₹ {{ row.sales.discount_amount|floatformat:2 }} · 
+      {% translate "Linked debtor credit:" %} <strong style="color:var(--warning);">₹ {{ row.credit|floatformat:2 }}</strong> · 
+      {% translate "Linked shift expenses:" %} <strong style="color:var(--danger);">₹ {{ row.expenses|floatformat:2 }}</strong>
+      {% if row.receipt %}
+      <div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);">
+        {% translate "Cash submitted to" %} <strong>{{ row.receipt.submitted_to }}</strong>: 
+        <strong style="color:var(--success);">₹ {{ row.receipt.cash_received|floatformat:2 }}</strong> · 
+        {% translate "Drive Track Plus:" %} <strong style="color:var(--primary);">₹ {{ row.receipt.drivetrack_plus|floatformat:2 }}</strong> · 
+        {% translate "Card:" %} ₹ {{ row.receipt.card|floatformat:2 }} · 
+        {% translate "UPI:" %} ₹ {{ row.receipt.total_upi|floatformat:2 }} · 
+        <span class="status-tag {% if row.receipt.status == 'Balanced' %}success{% else %}danger{% endif %}">{{ row.receipt.status }} ₹ {{ row.receipt.difference_amount|floatformat:2 }}</span>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Action Buttons -->
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-top:1px solid var(--border);padding-top:14px;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        {% if not row.receipt and not row.unavailable %}
+          <a class="button button-secondary" href="{% url 'credit_sale_add' %}?shift={{ shift.pk }}&amp;salesperson={{ row.person.pk }}" style="padding:6px 12px;font-size:0.85rem;">
+            ＋ {% translate "Add customer credit" %}
+          </a>
+          <a class="button button-secondary" href="{% url 'expense_add' %}?shift={{ shift.pk }}&amp;salesperson={{ row.person.pk }}" style="padding:6px 12px;font-size:0.85rem;">
+            ＋ {% translate "Shift expense" %}
+          </a>
+          <a class="button button-secondary" href="{% url 'lube_sale_add' %}?shift={{ shift.pk }}&amp;salesperson={{ row.person.pk }}" style="padding:6px 12px;font-size:0.85rem;">
+            ＋ {% translate "Lube sale" %}
+          </a>
+        {% endif %}
+      </div>
+      <a class="button" href="{% url 'handover_detail' shift.pk row.person.pk %}" style="display:inline-flex;align-items:center;gap:6px;">
+        {% if row.receipt %}
+          <i data-lucide="eye" style="width:15px;height:15px;"></i>
+          {% translate "View handover" %}
+        {% else %}
+          <i data-lucide="wallet" style="width:15px;height:15px;"></i>
+          {% translate "Record Collections & Handover →" %}
+        {% endif %}
+      </a>
+    </div>
+  </section>
+  {% empty %}
+  <div class="empty-state">
+    <span class="empty-icon"><i data-lucide="users" style="width:36px;height:36px;"></i></span>
+    <h3>{% translate "No assigned salespeople" %}</h3>
+    <p>{% translate "Review the nozzle readings to assign operators to nozzles before recording handovers." %}</p>
+    <a href="{% url 'entry' %}#shift-entry" class="button">{% translate "Open Nozzle Readings" %}</a>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Reconciliation & Next Shift Banner -->
+<div class="save-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:20px;background:var(--card-bg);border:1px solid var(--border);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,0.06);margin-bottom:24px;">
+  <div>
+    <h3 style="margin:0 0 4px;font-size:1.1rem;color:var(--text-main);">
+      {% if pending_count == 0 %}
+        ✓ {% translate "All staff handovers are recorded and accounted." %}
+      {% else %}
+        ⏳ {% translate "Staff operator handovers pending submission." %}
+      {% endif %}
+    </h3>
+    <p style="margin:0;font-size:0.85rem;color:var(--text-muted);">
+      {% translate "Proceed to financial reconciliation to audit total fuel sales vs collections and close the shift." %}
+    </p>
+  </div>
+  <a class="button" href="{% url 'shift_reconcile' shift.id %}" style="display:inline-flex;align-items:center;gap:8px;padding:10px 20px;font-size:0.95rem;">
+    <i data-lucide="scale" style="width:16px;height:16px;"></i>
+    {% translate "Proceed to Shift Reconciliation ➔" %}
+  </a>
+</div>
+
+{% else %}
+<section class="panel">
+  <div class="empty-state">
+    <span class="empty-icon"><i data-lucide="calendar" style="width:36px;height:36px;"></i></span>
+    <h3>{% translate "No shift selected or recorded yet" %}</h3>
+    <p>{% translate "Start with the nozzle readings or choose an existing shift to open the forecourt operations hub." %}</p>
+    <a class="button" href="{% url 'entry' %}#shift-entry">{% translate "Enter Shift Readings ➔" %}</a>
+  </div>
+</section>
+{% endif %}
+
+{% if workspace_discounts %}
+<section class="panel" style="margin-top:24px;">
+  <div class="panel-heading">
+    <h2>{% translate "Discount History" %}</h2>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Salesperson" %}</th>
+          <th>{% translate "Amount" %}</th>
+          <th>{% translate "Reason" %}</th>
+          <th>{% translate "Recorded by" %}</th>
+          <th>{% translate "Status" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in workspace_discounts %}
+        <tr>
+          <td><strong>{{ d.salesperson }}</strong></td>
+          <td style="font-variant-numeric:tabular-nums;color:var(--warning);font-weight:600;">₹ {{ d.amount }}</td>
+          <td>{{ d.reason }}</td>
+          <td>{{ d.recorded_by }}</td>
+          <td>
+            {% if d.voided %}
+              <span class="status-tag danger">{% translate "Reversed" %}</span>
+            {% else %}
+              <span class="status-tag success">{% translate "Approved" %}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -3,7 +3,9 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from .models import NumberSeries
+from .concurrency import retry_on_database_locked
 
+@retry_on_database_locked()
 @transaction.atomic
 def document_number(kind):
     year=timezone.localdate().year

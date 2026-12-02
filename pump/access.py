@@ -23,10 +23,28 @@ class StationRoleMiddleware:
 
     def __call__(self, request):
         if request.user.is_authenticated and not request.user.is_superuser:
-            role = role_for(request.user)
             route = request.path_info
-            if route in {'/logout/', '/sso/logout/', '/language/'}:
+            if route in {'/logout/', '/sso/logout/', '/language/', '/change-password/', '/password-change/'}:
                 return self.get_response(request)
+
+            # Enforce organization boundaries: non-admins are restricted strictly to their assigned organization
+            from django.conf import settings
+            access = getattr(request.user, 'station_access', None)
+            if access and access.organisation != settings.STATION_CODE:
+                return HttpResponseForbidden(
+                    f"Access Denied: Your account '{request.user.username}' is assigned to "
+                    f"{access.get_organisation_display()} ({access.organisation}). "
+                    f"Only the owner administrator has access to both organisations."
+                )
+
+            # Require password change on first login if default password was assigned
+            if access and access.must_change_password:
+                from django.shortcuts import redirect
+                from django.contrib import messages
+                messages.warning(request, 'Please change your default password before accessing station operations.')
+                return redirect('change_password')
+
+            role = role_for(request.user)
             forbidden = role == 'DISABLED'
             if role in {'CASHIER', 'VIEWER', 'ACCOUNTANT'}:
                 forbidden |= route.startswith(('/admin/', '/staff-access/', '/backups/'))

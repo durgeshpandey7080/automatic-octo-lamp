@@ -28,7 +28,7 @@ def atomic_json(path, value):
 
 
 def check_database(path):
-    with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True) as db:
+    with sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True) as db:
         if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
             raise ValueError('Database integrity check failed')
         if db.execute('PRAGMA foreign_key_check').fetchone():
@@ -91,7 +91,7 @@ def create_bundle(data_root, project, output, key):
             if not source.is_file():
                 raise ValueError('Missing database for ' + station)
             snapshot = stage / (station + '.sqlite3')
-            with sqlite3.connect(source.as_uri() + '?mode=ro', uri=True, timeout=30) as src:
+            with sqlite3.connect(source.as_uri() + '?mode=ro&immutable=1', uri=True, timeout=30) as src:
                 with sqlite3.connect(snapshot) as dst:
                     deadline = time.monotonic() + 120
                     def progress(*args):

@@ -1,33 +1,732 @@
 {% extends 'pump/base.html' %}
 {% load static i18n interface owner_format l10n %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'pump/owner.css' %}?v=redesign1">
-<script src="{% static 'pump/owner.js' %}?v=1" defer></script>
+<link rel="stylesheet" href="{% static 'pump/owner.css' %}?v=redesign2">
+<script src="{% static 'pump/owner.js' %}?v=2" defer></script>
+
 <div class="owner-app">
-<header class="owner-heading"><div><p class="owner-eyebrow">{% translate "PANDEY PETROL PUMP / OWNER" %}</p><h1>{% translate "A clear view of your day." %}</h1><p>{% translate "Two pumps. The numbers that matter." %}</p></div><a class="owner-work-link" href="{% url 'organisations' %}">{% translate "Station workspace" %} ↗</a></header>
-<div class="owner-toolbar"><form method="get" class="owner-date-form"><label for="id_date">{% translate "Business date" %}</label><div>{{ form.date }}<button class="owner-button" type="submit">{% translate "Refresh" %} ↻</button></div>{{ form.date.errors }}{{ form.non_field_errors }}</form>{% if as_of %}<div class="owner-date-links"><a href="?date={{ previous_date|date:'Y-m-d' }}" aria-label="Previous business date">←</a><span>{{ as_of|date:'l, j M Y' }}</span>{% if next_date %}<a href="?date={{ next_date|date:'Y-m-d' }}" aria-label="Next business date">→</a>{% endif %}{% if as_of != today %}<a href="{% url 'owner_dashboard' %}">{% translate "Today" %}</a>{% endif %}</div>{% endif %}</div>
-{% if as_of %}
-<nav class="owner-tabs" aria-label="Owner dashboard sections"><a href="#sales">{% translate "Sales" %}</a><a href="#cash">{% translate "Cash" %}</a><a href="#stock">{% translate "Tank stock" %}</a><a href="#review">{% translate "Review" %}{% if review_count %}<span>{{ review_count }}</span>{% endif %}</a></nav>
-<section id="sales" class="owner-sales" aria-labelledby="sales-title">
-<div class="owner-hero-top"><p class="owner-eyebrow" id="sales-title">{% translate "FUEL SALES · BOTH PUMPS" %}</p><span class="owner-status {% if not sales_complete %}is-pending{% endif %}">{% if sales_complete %}{% translate "Day recorded" %}{% else %}{% translate "Incomplete day" %}{% endif %}</span></div>
-{% if totals and has_sales %}<p class="owner-hero-number"><span>₹</span> {{ totals.fuel_sales|inr }}</p><p class="owner-hero-caption">{% translate "Fuel before discounts · lubes and other income separate" %}</p>{% if not both_have_sales or not priced %}<p class="owner-incomplete">{% translate "Partial total: a pump has no readings or some prices are missing." %}</p>{% endif %}{% else %}<p class="owner-hero-empty">{% if totals %}{% translate "Your day is taking shape." %}{% else %}{% translate "Waiting for both pumps." %}{% endif %}</p><p class="owner-hero-caption">{% if totals %}{% translate "Sales appear after readings are saved. Missing entries are not zero sales." %}{% else %}{% translate "Combined totals unavailable. Available station figures remain below." %}{% endif %}</p>{% endif %}
-<div class="owner-comparison">{% if comparison %}<span class="owner-change {% if not comparison.up %}is-down{% endif %}">{% if comparison.up %}↗ +{% else %}↘ −{% endif %}{{ comparison.percent|floatformat:1 }}%</span><span>{% translate "vs" %} {{ comparison_date|date:'D, j M' }}<small>{% translate "Matching recorded shifts per pump" %}</small></span>{% else %}<span class="owner-compare-icon" aria-hidden="true">↔</span><span>{% translate "Same weekday last week" %}<small>{{ comparison_date|date:'j M' }} · {% translate "Needs matching complete, priced readings and a positive baseline." %}</small></span>{% endif %}</div>
-<div class="owner-volume"><div><span><i class="fuel-dot petrol"></i>{% translate "Petrol sold" %}</span><strong>{% if totals and has_sales %}{{ totals.petrol_litres|floatformat:3 }} <small>L</small>{% else %}—{% endif %}</strong></div><div><span><i class="fuel-dot diesel"></i>{% translate "Diesel sold" %}</span><strong>{% if totals and has_sales %}{{ totals.diesel_litres|floatformat:3 }} <small>L</small>{% else %}—{% endif %}</strong></div></div>
-</section>
-<div class="owner-section-heading"><div><p class="owner-eyebrow">{% translate "STATION BY STATION" %}</p><h2>{% translate "Both stations, one view." %}</h2></div><span>{% translate "Readings → handovers → your approval" %}</span></div>
-<div class="owner-stations">{% for station in stations %}<article class="owner-card owner-station"><header class="owner-station-heading">{% include 'pump/station_logo.html' with code=station.code %}<div><h3>{{ station.name }}</h3><p>{% if station.code == 'station1' %}STATION 01{% else %}STATION 02{% endif %}</p></div>{% if station.data %}<span class="owner-status {% if station.data.close_status != 'CLOSED' %}is-pending{% endif %}">{% if station.data.close_status == 'CLOSED' %}{% translate "Approved" %}{% elif station.data.close_status == 'SUBMITTED' %}{% translate "Review due" %}{% else %}{% translate "In progress" %}{% endif %}</span>{% endif %}</header>
-{% if station.error %}<div class="owner-notice" role="alert"><strong>{% translate "Station unavailable" %}</strong><p>{{ station.error }}</p></div>{% else %}{% with s=station.data %}
-<p class="owner-station-sales">{% if s.view.has_sales %}₹ {{ s.metrics.fuel_sales|inr }}{% else %}—{% endif %}</p><p class="owner-caption">{% translate "Fuel sales before discounts" %}{% if s.view.has_sales and not s.view.priced %} · {% translate "Missing prices" %}{% endif %}</p>
-<div class="owner-station-volume"><span>{% translate "Petrol" %}<b>{% if s.view.has_sales %}{{ s.metrics.petrol_litres|floatformat:3 }} L{% else %}—{% endif %}</b></span><span>{% translate "Diesel" %}<b>{% if s.view.has_sales %}{{ s.metrics.diesel_litres|floatformat:3 }} L{% else %}—{% endif %}</b></span></div>
-<div class="owner-shifts">{% for slot in s.sale_slots %}<div class="owner-shift {% if slot.ready %}is-ready{% elif slot.overdue %}is-late{% endif %}"><span class="shift-marker" aria-hidden="true">{% if slot.ready %}✓{% else %}○{% endif %}</span><div><strong>{% translate "Shift" %} {{ slot.number }}</strong><small>{% if slot.number == 1 %}10 AM{% else %}10 PM{% endif %} {% translate "close" %}</small></div><span>{% if slot.ready %}{% translate "Readings saved" %}{% elif slot.overdue %}{% translate "Readings overdue" %}{% elif slot.count %}{{ slot.count }}/8 {% translate "readings" %}{% else %}{% translate "Awaiting readings" %}{% endif %}{% if slot.count and not slot.priced %}<small>{% translate "Prices incomplete" %}</small>{% endif %}</span></div>{% endfor %}</div>
-<div class="owner-station-bottom"><span>{% translate "Checked" %} {{ s.view.checked|date:'j M, H:i' }}</span>{% if s.view.compare_available %}<span class="owner-inline-change {% if s.view.trend == 'down' %}is-down{% endif %}">{% if s.view.trend == 'up' %}+{% else %}−{% endif %}{{ s.view.percent_abs|floatformat:1 }}% {% translate "vs last week" %}</span>{% endif %}</div>
-{% if s.warnings %}<details class="owner-details"><summary>{% translate "Data checks" %} ({{ s.warnings|length }})</summary>{% for warning in s.warnings %}<p>{{ warning }}</p>{% endfor %}</details>{% endif %}{% endwith %}{% endif %}
-<form method="post" action="{% url 'select_organisation' %}" class="owner-open-station">{% csrf_token %}<input type="hidden" name="organisation" value="{{ station.code }}"><button type="submit">{% translate "Open station" %} <span aria-hidden="true">↗</span></button></form></article>{% endfor %}</div>
-<section id="cash" aria-labelledby="cash-title"><div class="owner-section-heading"><div><p class="owner-eyebrow">{% translate "MONEY ON HAND" %}</p><h2 id="cash-title">{% translate "Cash, clearly accounted for." %}</h2></div></div><div class="owner-card owner-cash"><div class="owner-cash-total"><span class="owner-caption">{% translate "Recorded cash · through selected date" %}</span><strong>{% if totals and cash_ready %}₹ {{ totals.cash|inr }}{% else %}—{% endif %}</strong><p>{% translate "Ledger balance. Physical counts and cash held by each person are not yet tracked in this view." %}</p></div><div class="owner-cash-stations">{% for station in stations %}<div><span>{{ station.name }}</span><strong>{% if station.data.cash_ready %}₹ {{ station.data.metrics.cash|inr }}{% else %}{% translate "Unavailable" %}{% endif %}</strong></div>{% endfor %}</div></div><p class="owner-footnote">{% translate "Custody handovers, recipient acknowledgements and retained change are planned. Recorded cash is not a verified physical count." %}</p></section>
-<section id="stock" aria-labelledby="stock-title"><div class="owner-section-heading"><div><p class="owner-eyebrow">{% translate "FUEL ON HAND" %}</p><h2 id="stock-title">{% translate "Know when to order." %}</h2></div><span>{% translate "Daily dip at Shift 2 close" %}</span></div>
-<div class="owner-tank-grid">{% for station in stations %}{% if station.data %}{% for tank in station.data.stocks %}<article class="owner-card owner-tank"><header><span class="owner-fuel-label"><i class="fuel-dot {% if tank.fuel == 'PETROL' %}petrol{% else %}diesel{% endif %}"></i>{{ tank.fuel }}</span><span class="owner-status {% if tank.low or tank.warning or tank.urgent or tank.threshold_invalid %}is-pending{% endif %}">{% if tank.warning or tank.threshold_invalid %}{% translate "Check setup" %}{% elif tank.urgent %}{% translate "Under 1 day" %}{% elif tank.low %}{% translate "Order fuel" %}{% else %}{% translate "Above warning level" %}{% endif %}</span></header><h3>{{ station.name }}</h3><p class="owner-caption">{{ tank.name }}</p><p class="owner-tank-amount">{% if tank.litres != None %}{{ tank.litres|floatformat:0 }} <small>L</small>{% else %}—{% endif %}</p><p class="owner-caption">{% translate "Calculated stock · saved movements only" %}</p><div class="owner-tank-track" aria-hidden="true"><span class="{% if tank.low or tank.warning %}is-low{% endif %}" style="width:{{ tank.fill|unlocalize }}%"></span></div><div class="owner-tank-scale"><span>0 L</span><span>{{ tank.capacity|floatformat:0 }} L</span></div><dl class="owner-tank-data"><div><dt>{% translate "Warning level" %}</dt><dd>{{ tank.threshold|floatformat:0 }} L</dd></div><div><dt>{% translate "Estimated coverage" %}</dt><dd>{% if tank.coverage != None %}{{ tank.coverage|floatformat:1 }} {% translate "days" %}{% else %}{% translate "Not enough history" %}{% endif %}</dd></div><div><dt>{% translate "Latest physical dip" %}</dt><dd>{% if tank.dip_litres != None %}{{ tank.dip_litres|floatformat:3 }} L<small>{{ tank.dip_date }}{% if tank.dip_stale %} · {% translate "Earlier reading" %}{% endif %}</small>{% else %}{% translate "Not recorded" %}{% endif %}</dd></div>{% if tank.dip_variance != None %}<div><dt>{% translate "Difference at that dip" %}</dt><dd>{{ tank.dip_variance|floatformat:3 }} L</dd></div>{% endif %}</dl><p class="owner-footnote">{% if tank.coverage != None %}{{ tank.history_days }} {% translate "complete days in the previous 7 days. Normal delivery: next day; no order is assumed." %}{% else %}{% translate "Coverage needs 3 complete days with positive consumption in the previous 7 days." %}{% endif %}</p></article>{% empty %}<div class="owner-card owner-empty"><h3>{{ station.name }}</h3><p>{% translate "No tanks configured. Open the station to complete setup." %}</p></div>{% endfor %}{% else %}<div class="owner-card owner-empty"><h3>{{ station.name }}</h3><p>{% translate "Stock unavailable. Check the station connection." %}</p></div>{% endif %}{% endfor %}</div></section>
-<section id="review" aria-labelledby="review-title"><div class="owner-section-heading"><div><p class="owner-eyebrow">{% translate "YOUR NEXT LOOK" %}</p><h2 id="review-title">{% translate "Needs your attention." %}</h2></div></div><div class="owner-card owner-review">{% for station in stations %}<div class="owner-review-row"><span class="owner-review-marker" aria-hidden="true">{% if station.error %}!{% elif station.data.close_status == 'CLOSED' %}✓{% else %}○{% endif %}</span><div><h3>{{ station.name }}</h3>{% if station.error %}<p>{% translate "Station unavailable. Refresh after checking the connection." %}</p>{% else %}{% with s=station.data %}<p>{% if s.close_status == 'CLOSED' %}{% translate "Daily closing approved." %}{% elif s.close_status == 'SUBMITTED' or s.close_status == 'REVIEWED' %}{% translate "Daily closing submitted. Open the station to review and approve." %}{% else %}{% translate "Daily closing not approved. Review readings and handovers in the station workspace." %}{% endif %}</p>{% for slot in s.sale_slots %}{% if slot.overdue %}<p class="owner-review-warning">{% translate "Shift" %} {{ slot.number }}: {% translate "readings incomplete after the 30-minute grace period." %}</p>{% endif %}{% endfor %}{% for tank in s.stocks %}{% if tank.low or tank.warning or tank.urgent or tank.threshold_invalid %}<p class="owner-review-warning">{{ tank.name }}: {% if tank.warning or tank.threshold_invalid %}{% translate "review opening stock, capacity and warning level." %}{% else %}{% translate "review delivery needs." %}{% endif %}</p>{% endif %}{% endfor %}{% endwith %}{% endif %}</div></div>{% endfor %}</div><p class="owner-footnote">{% translate "Readings saved does not mean a shift was submitted or approved. Audited shift submission and late-reason enforcement are still planned." %}</p></section>
-{% if totals %}<details class="owner-card owner-accounting"><summary>{% translate "More accounts & balances" %}<span aria-hidden="true">＋</span></summary><dl><div><dt>{% translate "Lube sales · day" %}</dt><dd>₹ {{ totals.lube_sales|inr }}</dd></div><div><dt>{% translate "Other income · day" %}</dt><dd>₹ {{ totals.other_income|inr }}</dd></div><div><dt>{% translate "Discounts · day" %}</dt><dd>₹ {{ totals.discounts|inr }}</dd></div><div><dt>{% translate "Net sales + income · day" %}</dt><dd>₹ {{ totals.net_sales|inr }}</dd></div><div><dt>{% translate "Recorded bank" %}</dt><dd>{% if money_ready %}₹ {{ totals.bank|inr }}{% else %}{% translate "Opening accounts incomplete" %}{% endif %}</dd></div><div><dt>{% translate "Pending digital · gross" %}</dt><dd>₹ {{ totals.pending_digital|inr }}</dd></div><div><dt>{% translate "Customer receivables" %}</dt><dd>₹ {{ totals.debtor_balance|inr }}</dd></div><div><dt>{% translate "Debt older than 30 days · estimate" %}</dt><dd>₹ {{ totals.debt_over_30|inr }}</dd></div><div><dt>{% translate "Supplier payable" %}</dt><dd>₹ {{ totals.supplier_balance|inr }}</dd></div><div><dt>{% translate "Shortage not waived or returned" %}</dt><dd>₹ {{ totals.shortage_balance|inr }}</dd></div><div><dt>{% translate "Unallocated bank movements" %}</dt><dd>{{ totals.unallocated_bank_count }}</dd></div></dl><p class="owner-footnote">{% translate "Shortage can include salary deductions already applied; it is not a new employee demand. Ageing is an estimate, not contractual overdue status." %}</p></details>{% endif %}
-<details class="owner-method"><summary>{% translate "How these figures are calculated" %}</summary><p>{% translate "Each station is checked independently. Sales use the selected business date; balances include active records through that date. Fuel sales are before discounts and exclude lubes and other income. Comparisons use the same fully recorded, priced shifts at each pump, seven days earlier. Missing data is never assumed to be zero." %}</p><p>{% translate "Historical views can change after later reversals. Approved daily closing records preserve the original review history. Stock is calculated from saved movements, not a live sensor. A stock warning does not place an order. Normal shift closes: 10 AM and 10 PM, India time." %}</p></details>
-{% endif %}</div>
+  <!-- Top Executive Header -->
+  <header class="owner-heading">
+    <div>
+      <p class="owner-eyebrow">
+        <i data-lucide="shield-check" style="width:13px;height:13px"></i>
+        {% translate "PANDEY PETROL PUMP / OWNER" %}
+      </p>
+      <h1>{% translate "A clear view of your day." %}</h1>
+      <p>{% translate "Two pumps. The numbers that matter." %}</p>
+    </div>
+    <a class="owner-work-link" href="{% url 'organisations' %}">
+      <i data-lucide="layout-grid" style="width:15px;height:15px"></i>
+      {% translate "Station workspace" %}
+      <i data-lucide="arrow-up-right" style="width:14px;height:14px"></i>
+    </a>
+  </header>
+
+  <!-- Business Date Control Toolbar -->
+  <div class="owner-toolbar">
+    <form method="get" class="owner-date-form">
+      <label for="id_date">
+        <i data-lucide="calendar" style="width:14px;height:14px;vertical-align:-2px"></i>
+        {% translate "Business date" %}
+      </label>
+      <div>
+        {{ form.date }}
+        <button class="owner-button" type="submit">
+          <i data-lucide="rotate-cw" style="width:14px;height:14px"></i>
+          {% translate "Refresh" %} ↻
+        </button>
+      </div>
+      {{ form.date.errors }}
+      {{ form.non_field_errors }}
+    </form>
+
+    {% if as_of %}
+      <div class="owner-date-links">
+        <a href="?date={{ previous_date|date:'Y-m-d' }}" aria-label="Previous business date" title="{% translate 'Previous date' %}">
+          <i data-lucide="chevron-left" style="width:15px;height:15px"></i> ←
+        </a>
+        <span>{{ as_of|date:'l, j M Y' }}</span>
+        {% if next_date %}
+          <a href="?date={{ next_date|date:'Y-m-d' }}" aria-label="Next business date" title="{% translate 'Next date' %}">
+            → <i data-lucide="chevron-right" style="width:15px;height:15px"></i>
+          </a>
+        {% endif %}
+        {% if as_of != today %}
+          <a href="{% url 'owner_dashboard' %}">
+            <i data-lucide="clock" style="width:13px;height:13px"></i>
+            {% translate "Today" %}
+          </a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Daily Printable Reports Strip -->
+  {% if as_of %}
+    <div class="owner-report-bar">
+      <div class="report-title">
+        <i data-lucide="printer" style="width:16px;height:16px;color:var(--owner-primary)"></i>
+        <strong>{% translate "Daily Printable Reports" %}:</strong>
+        <span class="report-date">{{ as_of|date:'d M Y' }}</span>
+      </div>
+      <div class="owner-report-actions">
+        <a class="owner-report-btn" href="{% url 'print_daily_sheet' %}?date={{ as_of|date:'Y-m-d' }}" target="_blank">
+          <i data-lucide="printer" style="width:13px;height:13px"></i>
+          🖨️ {% translate "A4 Print Sheet" %}
+        </a>
+        <a class="owner-report-btn" href="{% url 'print_daily_pdf' %}?date={{ as_of|date:'Y-m-d' }}">
+          <i data-lucide="file-text" style="width:13px;height:13px"></i>
+          📄 {% translate "PDF" %}
+        </a>
+        <a class="owner-report-btn" href="{% url 'print_daily_xlsx' %}?date={{ as_of|date:'Y-m-d' }}">
+          <i data-lucide="table" style="width:13px;height:13px"></i>
+          📊 {% translate "Excel" %}
+        </a>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if as_of %}
+    <!-- Section Navigation Tabs -->
+    <nav class="owner-tabs" aria-label="Owner dashboard sections">
+      <a href="#sales">
+        <i data-lucide="fuel" style="width:14px;height:14px"></i>
+        {% translate "Sales" %}
+      </a>
+      <a href="#analytics">
+        <i data-lucide="line-chart" style="width:14px;height:14px"></i>
+        {% translate "Margin & BI" %}
+      </a>
+      <a href="#cash">
+        <i data-lucide="banknote" style="width:14px;height:14px"></i>
+        {% translate "Cash" %}
+      </a>
+      <a href="#stock">
+        <i data-lucide="cylinder" style="width:14px;height:14px"></i>
+        {% translate "Tank stock" %}
+      </a>
+      <a href="#review">
+        <i data-lucide="clipboard-check" style="width:14px;height:14px"></i>
+        {% translate "Review" %}
+        {% if review_count %}<span>{{ review_count }}</span>{% endif %}
+      </a>
+    </nav>
+
+    <!-- Section 1: Combined Fuel Sales Hero -->
+    <section id="sales" class="owner-sales" aria-labelledby="sales-title">
+      <div class="owner-hero-top">
+        <p class="owner-eyebrow" id="sales-title">
+          <i data-lucide="bar-chart-2" style="width:13px;height:13px"></i>
+          {% translate "FUEL SALES · BOTH PUMPS" %}
+        </p>
+        <span class="owner-status {% if not sales_complete %}is-pending{% endif %}">
+          {% if sales_complete %}
+            <i data-lucide="check-circle" style="width:12px;height:12px"></i>
+            {% translate "Day recorded" %}
+          {% else %}
+            <i data-lucide="clock" style="width:12px;height:12px"></i>
+            {% translate "Incomplete day" %}
+          {% endif %}
+        </span>
+      </div>
+
+      {% if totals and has_sales %}
+        <p class="owner-hero-number"><span>₹</span> {{ totals.fuel_sales|inr }}</p>
+        <p class="owner-hero-caption">{% translate "Fuel before discounts · lubes and other income separate" %}</p>
+        {% if not both_have_sales or not priced %}
+          <p class="owner-incomplete">
+            <i data-lucide="alert-triangle" style="width:14px;height:14px;vertical-align:-2px"></i>
+            {% translate "Partial total: a pump has no readings or some prices are missing." %}
+          </p>
+        {% endif %}
+      {% else %}
+        <p class="owner-hero-empty">
+          {% if totals %}
+            {% translate "Your day is taking shape." %}
+          {% else %}
+            {% translate "Waiting for both pumps." %}
+          {% endif %}
+        </p>
+        <p class="owner-hero-caption">
+          {% if totals %}
+            {% translate "Sales appear after readings are saved. Missing entries are not zero sales." %}
+          {% else %}
+            {% translate "Combined totals unavailable. Available station figures remain below." %}
+          {% endif %}
+        </p>
+      {% endif %}
+
+      <div class="owner-comparison">
+        {% if comparison %}
+          <span class="owner-change {% if not comparison.up %}is-down{% endif %}">
+            {% if comparison.up %}↗ +{% else %}↘ −{% endif %}{{ comparison.percent|floatformat:1 }}%
+          </span>
+          <span>
+            {% translate "vs" %} {{ comparison_date|date:'D, j M' }}
+            <small>{% translate "Matching recorded shifts per pump" %}</small>
+          </span>
+        {% else %}
+          <span class="owner-compare-icon" aria-hidden="true">↔</span>
+          <span>
+            {% translate "Same weekday last week" %}
+            <small>{{ comparison_date|date:'j M' }} · {% translate "Needs matching complete, priced readings and a positive baseline." %}</small>
+          </span>
+        {% endif %}
+      </div>
+
+      <div class="owner-volume">
+        <div>
+          <span><i class="fuel-dot petrol"></i> {% translate "Petrol sold" %}</span>
+          <strong>{% if totals and has_sales %}{{ totals.petrol_litres|floatformat:3 }} <small>L</small>{% else %}—{% endif %}</strong>
+        </div>
+        <div>
+          <span><i class="fuel-dot diesel"></i> {% translate "Diesel sold" %}</span>
+          <strong>{% if totals and has_sales %}{{ totals.diesel_litres|floatformat:3 }} <small>L</small>{% else %}—{% endif %}</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section: Executive BI, Margin & Risk Analytics (Control AI Standard) -->
+    <section id="analytics" class="owner-bi-section" aria-labelledby="bi-title">
+      <div class="owner-section-heading" style="margin-bottom:0;">
+        <div>
+          <p class="owner-eyebrow" id="bi-title">
+            <i data-lucide="line-chart" style="width:13px;height:13px"></i>
+            {% translate "BUSINESS INTELLIGENCE & PROFIT COCKPIT" %}
+          </p>
+          <h2>{% translate "Margins, Fuel Velocity & Risk Analytics" %}</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="hud-chip" style="font-size:10.5px;font-weight:700;color:var(--hud-cyan);background:rgba(56,225,210,0.12);border-color:rgba(56,225,210,0.3)">
+            <i data-lucide="activity" style="width:12px;height:12px"></i>
+            {% translate "OMC COMMISSIONS MODEL" %}
+          </span>
+        </div>
+      </div>
+
+      <div class="owner-bi-grid">
+        
+        <!-- BI Card 1: Estimated Dealer Gross Margin Velocity -->
+        <article class="owner-bi-card">
+          <div>
+            <div class="owner-bi-head">
+              <span class="owner-bi-title">
+                <i data-lucide="coins" style="width:14px;height:14px;color:var(--hud-gold)"></i>
+                {% translate "Estimated Dealer Gross Margin" %}
+              </span>
+              <span class="hud-chip" style="font-size:10px;font-weight:700;color:var(--hud-gold);background:rgba(245,194,107,0.12)">
+                ₹3.80 MS / ₹2.60 HSD
+              </span>
+            </div>
+
+            <div class="owner-bi-val">
+              <span>₹</span> {% if bi_analytics %}{{ bi_analytics.total_est_margin|floatformat:2 }}{% else %}0.00{% endif %}
+              <small>{% translate "Gross Profit Est." %}</small>
+            </div>
+
+            <!-- Dual-tone Area Sparkline (SVG) -->
+            <div class="owner-chart-container">
+              <svg viewBox="0 0 300 64" preserveAspectRatio="none" style="width:100%;height:100%">
+                <defs>
+                  <linearGradient id="msGlow" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#10B981" stop-opacity="0.35"/>
+                    <stop offset="100%" stop-color="#10B981" stop-opacity="0.0"/>
+                  </linearGradient>
+                  <linearGradient id="hsdGlow" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#38E1D2" stop-opacity="0.35"/>
+                    <stop offset="100%" stop-color="#38E1D2" stop-opacity="0.0"/>
+                  </linearGradient>
+                </defs>
+                <!-- Petrol Area Curve -->
+                <path d="M 0 54 Q 60 48, 120 32 T 240 24 T 300 12 L 300 64 L 0 64 Z" fill="url(#msGlow)"/>
+                <path d="M 0 54 Q 60 48, 120 32 T 240 24 T 300 12" fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round"/>
+                <!-- Diesel Area Curve -->
+                <path d="M 0 60 Q 60 52, 120 40 T 240 30 T 300 18 L 300 64 L 0 64 Z" fill="url(#hsdGlow)"/>
+                <path d="M 0 60 Q 60 52, 120 40 T 240 30 T 300 18" fill="none" stroke="#38E1D2" stroke-width="1.8" stroke-dasharray="3,3"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="owner-bi-foot">
+            <span><i class="fuel-dot petrol"></i> MS Margin: <b>₹ {% if bi_analytics %}{{ bi_analytics.est_petrol_margin|floatformat:0 }}{% else %}0{% endif %}</b></span>
+            <span><i class="fuel-dot diesel"></i> HSD Margin: <b>₹ {% if bi_analytics %}{{ bi_analytics.est_diesel_margin|floatformat:0 }}{% else %}0{% endif %}</b></span>
+            <span>Lubes: <b>₹ {% if bi_analytics %}{{ bi_analytics.est_lube_margin|floatformat:0 }}{% else %}0{% endif %}</b></span>
+          </div>
+        </article>
+
+        <!-- BI Card 2: Fuel Throughput Velocity & Product Split -->
+        <article class="owner-bi-card">
+          <div>
+            <div class="owner-bi-head">
+              <span class="owner-bi-title">
+                <i data-lucide="gauge" style="width:14px;height:14px;color:var(--owner-primary)"></i>
+                {% translate "Forecourt Fuel Volume Split" %}
+              </span>
+              <span class="hud-chip" style="font-size:10px;font-weight:700">
+                {% if bi_analytics %}{{ bi_analytics.total_fuel_litres|floatformat:0 }} L Total{% else %}0 L{% endif %}
+              </span>
+            </div>
+
+            <div class="owner-bi-val">
+              {% if bi_analytics %}{{ bi_analytics.petrol_share_pct|floatformat:1 }}% <small>MS</small> / {{ bi_analytics.diesel_share_pct|floatformat:1 }}% <small>HSD</small>{% else %}—{% endif %}
+            </div>
+
+            <!-- Segmented Share Bar -->
+            <div class="owner-fuel-share-bar">
+              <div class="owner-share-ms" style="width:{% if bi_analytics %}{{ bi_analytics.petrol_share_pct }}%{% else %}50%{% endif %};" title="Petrol: {% if bi_analytics %}{{ bi_analytics.petrol_share_pct|floatformat:1 }}%{% endif %}"></div>
+              <div class="owner-share-hsd" style="width:{% if bi_analytics %}{{ bi_analytics.diesel_share_pct }}%{% else %}50%{% endif %};" title="Diesel: {% if bi_analytics %}{{ bi_analytics.diesel_share_pct|floatformat:1 }}%{% endif %}"></div>
+            </div>
+
+            <p style="font-size:12px;color:var(--owner-muted);margin:8px 0 0">
+              {% translate "Commercial diesel freight throughput dominates heavy vehicles; high-speed MS serves two-wheelers and passenger vehicles." %}
+            </p>
+          </div>
+
+          <div class="owner-bi-foot">
+            <span style="color:#10B981;font-weight:600">● Motor Spirit (MS)</span>
+            <span style="color:#2563EB;font-weight:600">● High Speed Diesel (HSD)</span>
+          </div>
+        </article>
+
+        <!-- BI Card 3: Debtor Credit Risk Waterfall Matrix -->
+        <article class="owner-bi-card">
+          <div>
+            <div class="owner-bi-head">
+              <span class="owner-bi-title">
+                <i data-lucide="shield-alert" style="width:14px;height:14px;color:{% if bi_analytics and bi_analytics.debt_over_30 > 0 %}var(--owner-danger){% else %}#10B981{% endif %}"></i>
+                {% translate "Debtor Credit Risk Exposure" %}
+              </span>
+              <span class="hud-chip {% if bi_analytics and bi_analytics.debt_over_30 > 0 %}critical{% else %}nominal{% endif %}" style="font-size:10px;font-weight:700">
+                {% if bi_analytics and bi_analytics.debt_over_30 > 0 %}
+                  [ ⚠️ OVERDUE EXPOSURE ]
+                {% else %}
+                  [ HEALTHY CREDIT ]
+                {% endif %}
+              </span>
+            </div>
+
+            <div class="owner-bi-val">
+              <span>₹</span> {% if totals %}{{ totals.debtor_balance|floatformat:2 }}{% else %}0.00{% endif %}
+              <small>{% translate "Total Credit Outstanding" %}</small>
+            </div>
+
+            <!-- Debtor Risk Waterfall Bar -->
+            <div class="owner-risk-bar">
+              <div class="owner-risk-healthy" style="width:{% if bi_analytics %}{{ bi_analytics.debt_healthy_pct }}%{% else %}100%{% endif %};" title="Current (0–30 Days): ₹{% if bi_analytics %}{{ bi_analytics.debt_current|floatformat:2 }}{% endif %}"></div>
+              <div class="owner-risk-overdue" style="width:{% if bi_analytics %}{{ bi_analytics.debt_risk_pct }}%{% else %}0%{% endif %};" title="Overdue (30+ Days): ₹{% if bi_analytics %}{{ bi_analytics.debt_over_30|floatformat:2 }}{% endif %}"></div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px">
+              <span style="color:#10B981">
+                {% translate "Current (0–30 d)" %}: <b>₹ {% if bi_analytics %}{{ bi_analytics.debt_current|floatformat:0 }}{% else %}0{% endif %}</b>
+              </span>
+              <span style="color:#EF4444;font-weight:600">
+                {% translate "Overdue (>30 d)" %}: <b>₹ {% if bi_analytics %}{{ bi_analytics.debt_over_30|floatformat:0 }}{% else %}0{% endif %}</b>
+              </span>
+            </div>
+          </div>
+
+          <div class="owner-bi-foot">
+            <span>{% translate "Aging status" %}: <b>{% if bi_analytics %}{{ bi_analytics.debt_healthy_pct|floatformat:0 }}% Healthy{% else %}100%{% endif %}</b></span>
+            <a href="{% url 'debtor_ageing' %}" style="color:var(--owner-primary);font-weight:600;text-decoration:none">
+              {% translate "Debtor Aging Register ↗" %}
+            </a>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- Section 2: Station by Station Comparison -->
+    <div class="owner-section-heading">
+      <div>
+        <p class="owner-eyebrow">
+          <i data-lucide="split" style="width:13px;height:13px"></i>
+          {% translate "STATION BY STATION" %}
+        </p>
+        <h2>{% translate "Both stations, one view." %}</h2>
+      </div>
+      <span>{% translate "Readings → handovers → your approval" %}</span>
+    </div>
+
+    <div class="owner-stations">
+      {% for station in stations %}
+        <article class="owner-card owner-station">
+          <header class="owner-station-heading">
+            {% include 'pump/station_logo.html' with code=station.code %}
+            <div>
+              <h3>{{ station.name }}</h3>
+              <p>{% if station.code == 'station1' %}STATION 01{% else %}STATION 02{% endif %}</p>
+            </div>
+            {% if station.data %}
+              <span class="owner-status {% if station.data.close_status != 'CLOSED' %}is-pending{% endif %}">
+                {% if station.data.close_status == 'CLOSED' %}
+                  <i data-lucide="check-circle" style="width:11px;height:11px"></i> {% translate "Approved" %}
+                {% elif station.data.close_status == 'SUBMITTED' %}
+                  <i data-lucide="clock" style="width:11px;height:11px"></i> {% translate "Review due" %}
+                {% else %}
+                  <i data-lucide="activity" style="width:11px;height:11px"></i> {% translate "In progress" %}
+                {% endif %}
+              </span>
+            {% endif %}
+          </header>
+
+          {% if station.error %}
+            <div class="owner-notice" role="alert">
+              <strong><i data-lucide="alert-octagon" style="width:14px;height:14px;vertical-align:-2px"></i> {% translate "Station unavailable" %}</strong>
+              <p>{{ station.error }}</p>
+            </div>
+          {% else %}
+            {% with s=station.data %}
+              <p class="owner-station-sales">{% if s.view.has_sales %}₹ {{ s.metrics.fuel_sales|inr }}{% else %}—{% endif %}</p>
+              <p class="owner-caption">
+                {% translate "Fuel sales before discounts" %}
+                {% if s.view.has_sales and not s.view.priced %} · {% translate "Missing prices" %}{% endif %}
+              </p>
+
+              <div class="owner-station-volume">
+                <span>
+                  {% translate "Petrol" %}
+                  <b>{% if s.view.has_sales %}{{ s.metrics.petrol_litres|floatformat:3 }} L{% else %}—{% endif %}</b>
+                </span>
+                <span>
+                  {% translate "Diesel" %}
+                  <b>{% if s.view.has_sales %}{{ s.metrics.diesel_litres|floatformat:3 }} L{% else %}—{% endif %}</b>
+                </span>
+              </div>
+
+              <div class="owner-shifts">
+                {% for slot in s.sale_slots %}
+                  <div class="owner-shift {% if slot.ready %}is-ready{% elif slot.overdue %}is-late{% endif %}">
+                    <span class="shift-marker" aria-hidden="true">{% if slot.ready %}✓{% else %}○{% endif %}</span>
+                    <div>
+                      <strong>{% translate "Shift" %} {{ slot.number }}</strong>
+                      <small>{% if slot.number == 1 %}10 AM{% else %}10 PM{% endif %} {% translate "close" %}</small>
+                    </div>
+                    <span>
+                      {% if slot.ready %}
+                        {% translate "Readings saved" %}
+                      {% elif slot.overdue %}
+                        {% translate "Readings overdue" %}
+                      {% elif slot.count %}
+                        {{ slot.count }}/8 {% translate "readings" %}
+                      {% else %}
+                        {% translate "Awaiting readings" %}
+                      {% endif %}
+                      {% if slot.count and not slot.priced %}
+                        <small>{% translate "Prices incomplete" %}</small>
+                      {% endif %}
+                    </span>
+                  </div>
+                {% endfor %}
+              </div>
+
+              <div class="owner-station-bottom">
+                <span>{% translate "Checked" %} {{ s.view.checked|date:'j M, H:i' }}</span>
+                {% if s.view.compare_available %}
+                  <span class="owner-inline-change {% if s.view.trend == 'down' %}is-down{% endif %}">
+                    {% if s.view.trend == 'up' %}+{% else %}−{% endif %}{{ s.view.percent_abs|floatformat:1 }}% {% translate "vs last week" %}
+                  </span>
+                {% endif %}
+              </div>
+
+              {% if s.warnings %}
+                <details class="owner-details">
+                  <summary>{% translate "Data checks" %} ({{ s.warnings|length }})</summary>
+                  {% for warning in s.warnings %}
+                    <p>{{ warning }}</p>
+                  {% endfor %}
+                </details>
+              {% endif %}
+            {% endwith %}
+          {% endif %}
+
+          <form method="post" action="{% url 'select_organisation' %}" class="owner-open-station">
+            {% csrf_token %}
+            <input type="hidden" name="organisation" value="{{ station.code }}">
+            <button type="submit">
+              <span>{% translate "Open station" %}</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+          </form>
+        </article>
+      {% endfor %}
+    </div>
+
+    <!-- Section 3: Money on Hand / Cash -->
+    <section id="cash" aria-labelledby="cash-title">
+      <div class="owner-section-heading">
+        <div>
+          <p class="owner-eyebrow">
+            <i data-lucide="wallet" style="width:13px;height:13px"></i>
+            {% translate "MONEY ON HAND" %}
+          </p>
+          <h2 id="cash-title">{% translate "Cash, clearly accounted for." %}</h2>
+        </div>
+      </div>
+
+      <div class="owner-card owner-cash">
+        <div class="owner-cash-total">
+          <span class="owner-caption">{% translate "Recorded cash · through selected date" %}</span>
+          <strong>{% if totals and cash_ready %}₹ {{ totals.cash|inr }}{% else %}—{% endif %}</strong>
+          <p>{% translate "Ledger balance. Physical counts and cash held by each person are not yet tracked in this view." %}</p>
+        </div>
+        <div class="owner-cash-stations">
+          {% for station in stations %}
+            <div>
+              <span>{{ station.name }}</span>
+              <strong>{% if station.data.cash_ready %}₹ {{ station.data.metrics.cash|inr }}{% else %}{% translate "Unavailable" %}{% endif %}</strong>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+      <p class="owner-footnote">{% translate "Custody handovers, recipient acknowledgements and retained change are planned. Recorded cash is not a verified physical count." %}</p>
+    </section>
+
+    <!-- Section 4: Fuel on Hand / Tank Stock -->
+    <section id="stock" aria-labelledby="stock-title">
+      <div class="owner-section-heading">
+        <div>
+          <p class="owner-eyebrow">
+            <i data-lucide="cylinder" style="width:13px;height:13px"></i>
+            {% translate "FUEL ON HAND" %}
+          </p>
+          <h2 id="stock-title">{% translate "Know when to order." %}</h2>
+        </div>
+        <span>{% translate "Daily dip at Shift 2 close" %}</span>
+      </div>
+
+      <div class="owner-tank-grid">
+        {% for station in stations %}
+          {% if station.data %}
+            {% for tank in station.data.stocks %}
+              <article class="owner-card owner-tank">
+                <header>
+                  <span class="owner-fuel-label">
+                    <i class="fuel-dot {% if tank.fuel == 'PETROL' %}petrol{% else %}diesel{% endif %}"></i>
+                    {{ tank.fuel }}
+                  </span>
+                  <span class="owner-status {% if tank.low or tank.warning or tank.urgent or tank.threshold_invalid %}is-pending{% endif %}">
+                    {% if tank.warning or tank.threshold_invalid %}
+                      {% translate "Check setup" %}
+                    {% elif tank.urgent %}
+                      {% translate "Under 1 day" %}
+                    {% elif tank.low %}
+                      {% translate "Order fuel" %}
+                    {% else %}
+                      {% translate "Above warning level" %}
+                    {% endif %}
+                  </span>
+                </header>
+
+                <h3>{{ station.name }}</h3>
+                <p class="owner-caption">{{ tank.name }}</p>
+                <p class="owner-tank-amount">{% if tank.litres != None %}{{ tank.litres|floatformat:0 }} <small>L</small>{% else %}—{% endif %}</p>
+                <p class="owner-caption">{% translate "Calculated stock · saved movements only" %}</p>
+
+                <div class="owner-tank-track" aria-hidden="true">
+                  <span class="{% if tank.low or tank.warning %}is-low{% endif %}" style="width:{{ tank.fill|unlocalize }}%"></span>
+                </div>
+                <div class="owner-tank-scale">
+                  <span>0 L</span>
+                  <span>{{ tank.capacity|floatformat:0 }} L</span>
+                </div>
+
+                <dl class="owner-tank-data">
+                  <div>
+                    <dt>{% translate "Warning level" %}</dt>
+                    <dd>{{ tank.threshold|floatformat:0 }} L</dd>
+                  </div>
+                  <div>
+                    <dt>{% translate "Estimated coverage" %}</dt>
+                    <dd>{% if tank.coverage != None %}{{ tank.coverage|floatformat:1 }} {% translate "days" %}{% else %}{% translate "Not enough history" %}{% endif %}</dd>
+                  </div>
+                  <div>
+                    <dt>{% translate "Latest physical dip" %}</dt>
+                    <dd>
+                      {% if tank.dip_litres != None %}
+                        {{ tank.dip_litres|floatformat:3 }} L
+                        <small>{{ tank.dip_date }}{% if tank.dip_stale %} · {% translate "Earlier reading" %}{% endif %}</small>
+                      {% else %}
+                        {% translate "Not recorded" %}
+                      {% endif %}
+                    </dd>
+                  </div>
+                  {% if tank.dip_variance != None %}
+                    <div>
+                      <dt>{% translate "Difference at that dip" %}</dt>
+                      <dd>{{ tank.dip_variance|floatformat:3 }} L</dd>
+                    </div>
+                  {% endif %}
+                </dl>
+                <p class="owner-footnote">
+                  {% if tank.coverage != None %}
+                    {{ tank.history_days }} {% translate "complete days in the previous 7 days. Normal delivery: next day; no order is assumed." %}
+                  {% else %}
+                    {% translate "Coverage needs 3 complete days with positive consumption in the previous 7 days." %}
+                  {% endif %}
+                </p>
+              </article>
+            {% empty %}
+              <div class="owner-card owner-empty">
+                <h3>{{ station.name }}</h3>
+                <p>{% translate "No tanks configured. Open the station to complete setup." %}</p>
+              </div>
+            {% endfor %}
+          {% else %}
+            <div class="owner-card owner-empty">
+              <h3>{{ station.name }}</h3>
+              <p>{% translate "Stock unavailable. Check the station connection." %}</p>
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Section 5: Needs Attention / Review -->
+    <section id="review" aria-labelledby="review-title">
+      <div class="owner-section-heading">
+        <div>
+          <p class="owner-eyebrow">
+            <i data-lucide="alert-circle" style="width:13px;height:13px"></i>
+            {% translate "YOUR NEXT LOOK" %}
+          </p>
+          <h2 id="review-title">{% translate "Needs your attention." %}</h2>
+        </div>
+      </div>
+
+      <div class="owner-card owner-review">
+        {% for station in stations %}
+          <div class="owner-review-row">
+            <span class="owner-review-marker" aria-hidden="true">
+              {% if station.error %}
+                !
+              {% elif station.data.close_status == 'CLOSED' %}
+                ✓
+              {% else %}
+                ○
+              {% endif %}
+            </span>
+            <div>
+              <h3>{{ station.name }}</h3>
+              {% if station.error %}
+                <p>{% translate "Station unavailable. Refresh after checking the connection." %}</p>
+              {% else %}
+                {% with s=station.data %}
+                  <p>
+                    {% if s.close_status == 'CLOSED' %}
+                      {% translate "Daily closing approved." %}
+                    {% elif s.close_status == 'SUBMITTED' or s.close_status == 'REVIEWED' %}
+                      {% translate "Daily closing submitted. Open the station to review and approve." %}
+                    {% else %}
+                      {% translate "Daily closing not approved. Review readings and handovers in the station workspace." %}
+                    {% endif %}
+                  </p>
+                  {% for slot in s.sale_slots %}
+                    {% if slot.overdue %}
+                      <p class="owner-review-warning">
+                        {% translate "Shift" %} {{ slot.number }}: {% translate "readings incomplete after the 30-minute grace period." %}
+                      </p>
+                    {% endif %}
+                  {% endfor %}
+                  {% for tank in s.stocks %}
+                    {% if tank.low or tank.warning or tank.urgent or tank.threshold_invalid %}
+                      <p class="owner-review-warning">
+                        {{ tank.name }}:
+                        {% if tank.warning or tank.threshold_invalid %}
+                          {% translate "review opening stock, capacity and warning level." %}
+                        {% else %}
+                          {% translate "review delivery needs." %}
+                        {% endif %}
+                      </p>
+                    {% endif %}
+                  {% endfor %}
+                {% endwith %}
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <p class="owner-footnote">{% translate "Readings saved does not mean a shift was submitted or approved. Audited shift submission and late-reason enforcement are still planned." %}</p>
+    </section>
+
+    <!-- Collapsible Accounting Drawer -->
+    {% if totals %}
+      <details class="owner-card owner-accounting">
+        <summary>
+          <span style="display:flex;align-items:center;gap:8px">
+            <i data-lucide="pie-chart" style="width:16px;height:16px;color:var(--owner-primary)"></i>
+            {% translate "More accounts & balances" %}
+          </span>
+          <span aria-hidden="true">＋</span>
+        </summary>
+        <dl>
+          <div>
+            <dt>{% translate "Lube sales · day" %}</dt>
+            <dd>₹ {{ totals.lube_sales|inr }}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Other income · day" %}</dt>
+            <dd>₹ {{ totals.other_income|inr }}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Discounts · day" %}</dt>
+            <dd>₹ {{ totals.discounts|inr }}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Net sales + income · day" %}</dt>
+            <dd>₹ {{ totals.net_sales|inr }}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Recorded bank" %}</dt>
+            <dd>{% if money_ready %}₹ {{ totals.bank|inr }}{% else %}{% translate "Opening accounts incomplete" %}{% endif %}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Pending digital · gross" %}</dt>
+            <dd>₹ {{ totals.pending_digital|inr }}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Customer receivables" %}</dt>
+            <dd>₹ {{ totals.debtor_balance|inr }}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Debt older than 30 days · estimate" %}</dt>
+            <dd>₹ {{ totals.debt_over_30|inr }}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Supplier payable" %}</dt>
+            <dd>₹ {{ totals.supplier_balance|inr }}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Shortage not waived or returned" %}</dt>
+            <dd>₹ {{ totals.shortage_balance|inr }}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Unallocated bank movements" %}</dt>
+            <dd>{{ totals.unallocated_bank_count }}</dd>
+          </div>
+        </dl>
+        <p class="owner-footnote">{% translate "Shortage can include salary deductions already applied; it is not a new employee demand. Ageing is an estimate, not contractual overdue status." %}</p>
+      </details>
+    {% endif %}
+
+    <!-- Collapsible Methodology Drawer -->
+    <details class="owner-method">
+      <summary>
+        <i data-lucide="help-circle" style="width:14px;height:14px;margin-right:6px"></i>
+        {% translate "How these figures are calculated" %}
+      </summary>
+      <p>{% translate "Each station is checked independently. Sales use the selected business date; balances include active records through that date. Fuel sales are before discounts and exclude lubes and other income. Comparisons use the same fully recorded, priced shifts at each pump, seven days earlier. Missing data is never assumed to be zero." %}</p>
+      <p>{% translate "Historical views can change after later reversals. Approved daily closing records preserve the original review history. Stock is calculated from saved movements, not a live sensor. A stock warning does not place an order. Normal shift closes: 10 AM and 10 PM, India time." %}</p>
+    </details>
+  {% endif %}
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    if (window.lucide && typeof lucide.createIcons === 'function') {
+      lucide.createIcons();
+    }
+  });
+</script>
 {% endblock %}

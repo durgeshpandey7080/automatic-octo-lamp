@@ -5,7 +5,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
     && groupadd --gid 10001 pump \
     && useradd --uid 10001 --gid pump --no-create-home pump \
-    && mkdir /data && chown pump:pump /data
+    && mkdir /data && chown -R pump:pump /data /app
 COPY --chown=pump:pump . .
 USER pump
 EXPOSE 8000

@@ -1,1 +1,29 @@
-{% load i18n interface %}{% if station_links %}<details class="organisation-switcher"><summary aria-label="Switch organisation"><span class="switcher-label">{% translate "Organisation" %}</span>{% include 'pump/station_logo.html' with code=station_code %}<strong>{{ station_name }}</strong><span class="switcher-chevron" aria-hidden="true">⌄</span></summary><div class="organisation-menu"><p>{% translate "Switch organisation" %}</p>{% for station in station_links %}<form method="post" action="{% url 'select_organisation' %}">{% csrf_token %}<input type="hidden" name="organisation" value="{{ station.code }}"><button type="submit"{% if station.code == station_code %} disabled aria-current="true"{% endif %}>{% include 'pump/station_logo.html' with code=station.code %}<span class="station-menu-name">{{ station.name }}</span>{% if station.code == station_code %}<small>{% translate "Current" %}</small>{% else %}<span aria-hidden="true">↗</span>{% endif %}</button></form>{% endfor %}</div></details>{% endif %}
+{% load i18n interface %}
+{% if user.is_superuser and station_links %}
+<details class="organisation-switcher">
+  <summary aria-label="Switch organisation">
+    <span class="switcher-label">{% translate "Organisation" %}</span>
+    <strong>{% if 'HP' in station_name or 'IOCL' in station_name %}{{ station_name }}{% elif station_code == 'station2' %}IOCL {{ station_name }}{% else %}HP {{ station_name }}{% endif %}</strong>
+    <span class="switcher-chevron" aria-hidden="true">⌄</span>
+  </summary>
+  <div class="organisation-menu">
+    <p>{% translate "Switch organisation" %}</p>
+    {% for station in station_links %}
+    <form method="post" action="{% url 'select_organisation' %}">
+      {% csrf_token %}
+      <input type="hidden" name="organisation" value="{{ station.code }}">
+      <button type="submit"{% if station.code == station_code %} disabled aria-current="true"{% endif %}>
+        {% include 'pump/station_logo.html' with code=station.code %}
+        <span class="station-menu-name">{% if 'HP' in station.name or 'IOCL' in station.name %}{{ station.name }}{% elif station.code == 'station2' %}IOCL {{ station.name }}{% else %}HP {{ station.name }}{% endif %}</span>
+        {% if station.code == station_code %}<small>{% translate "Current" %}</small>{% else %}<span aria-hidden="true">↗</span>{% endif %}
+      </button>
+    </form>
+    {% endfor %}
+  </div>
+</details>
+{% else %}
+<div class="organisation-static" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--portal-text-primary,#F8FAFC)">
+  <strong>{% if 'HP' in station_name or 'IOCL' in station_name %}{{ station_name }}{% elif station_code == 'station2' %}IOCL {{ station_name }}{% else %}HP {{ station_name }}{% endif %}</strong>
+  <span class="switcher-chevron" aria-hidden="true" style="color:var(--portal-text-secondary,#A9BACD);font-size:11px;">⌄</span>
+</div>
+{% endif %}

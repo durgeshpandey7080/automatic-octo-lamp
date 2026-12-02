@@ -1,0 +1,198 @@
+{% extends 'pump/base.html' %}
+{% load i18n %}
+
+{% block content %}
+<div class="page-heading" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;margin-bottom:24px;">
+  <div>
+    <p class="eyebrow">{% translate "CREDIT & FLEET ACCOUNTING AUDIT" %}</p>
+    <h1 style="margin:4px 0;font-size:1.75rem;font-weight:700;color:var(--text-main);">{% translate "Credit Customer Master Report" %}</h1>
+    <p class="subheading" style="color:var(--text-muted);font-size:0.9rem;margin:0;">
+      {{ station_name }} &bull; Period: <strong style="color:var(--text-main);">{{ start_date|date:"d M Y" }}</strong> to <strong style="color:var(--text-main);">{{ end_date|date:"d M Y" }}</strong>
+      &bull; {{ total_customers_count }} Account{{ total_customers_count|pluralize }} &bull; Total Due: <strong style="color:var(--accent-red, #ef4444);">₹ {{ total_closing_balance|floatformat:2 }}</strong>
+    </p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <a class="button button-secondary" href="{% url 'report_credit_customers_print' %}?start_date={{ start_date_str }}&end_date={{ end_date_str }}&q={{ q }}&status={{ status_filter }}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="printer" style="width:16px;height:16px;"></i>
+      {% translate "Print Report" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'report_credit_customers_pdf' %}?start_date={{ start_date_str }}&end_date={{ end_date_str }}&q={{ q }}&status={{ status_filter }}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;border-color:var(--accent-red, #ef4444);color:var(--accent-red, #ef4444);">
+      <i data-lucide="file-text" style="width:16px;height:16px;"></i>
+      {% translate "Export PDF" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'report_credit_customers_xlsx' %}?start_date={{ start_date_str }}&end_date={{ end_date_str }}&q={{ q }}&status={{ status_filter }}" style="display:inline-flex;align-items:center;gap:6px;border-color:var(--accent-green, #10b981);color:var(--accent-green, #10b981);">
+      <i data-lucide="sheet" style="width:16px;height:16px;"></i>
+      {% translate "Export Excel" %}
+    </a>
+  </div>
+</div>
+
+<!-- Filters & Search Bar -->
+<div class="panel" style="padding:16px 20px;margin-bottom:24px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:12px;">
+  <form method="get" action="{% url 'report_credit_customers' %}" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <label for="start_date" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "From:" %}</label>
+      <input type="date" id="start_date" name="start_date" value="{{ start_date_str }}" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;">
+    </div>
+    
+    <div style="display:flex;align-items:center;gap:8px;">
+      <label for="end_date" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "To:" %}</label>
+      <input type="date" id="end_date" name="end_date" value="{{ end_date_str }}" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;">
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;min-width:200px;">
+      <label for="q" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "Search:" %}</label>
+      <input type="text" id="q" name="q" value="{{ q }}" placeholder="{% translate "Name or phone..." %}" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;width:100%;">
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;">
+      <label for="status" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "Status:" %}</label>
+      <select id="status" name="status" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>{% translate "All Accounts" %}</option>
+        <option value="outstanding" {% if status_filter == 'outstanding' %}selected{% endif %}>{% translate "Only With Balance Due" %}</option>
+        <option value="over_limit" {% if status_filter == 'over_limit' %}selected{% endif %}>{% translate "Over Credit Limit" %}</option>
+      </select>
+    </div>
+
+    <button type="submit" class="button" style="padding:8px 18px;display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="filter" style="width:15px;height:15px;"></i>
+      {% translate "Filter Report" %}
+    </button>
+  </form>
+</div>
+
+<!-- KPI Cards -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:16px;margin-bottom:28px;">
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #ef4444;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Total Outstanding Due" %}</span>
+    <div style="font-size:1.6rem;font-weight:800;color:var(--accent-red, #ef4444);margin-top:4px;">
+      ₹ {{ total_closing_balance|floatformat:2 }}
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Across {{ total_customers_count }} customer accounts</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #f59e0b;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Period Credit Sales" %}</span>
+    <div style="font-size:1.6rem;font-weight:700;color:var(--text-main);margin-top:4px;">
+      ₹ {{ total_period_sales|floatformat:2 }}
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">New debits during period</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #10b981;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Period Collections" %}</span>
+    <div style="font-size:1.6rem;font-weight:700;color:var(--accent-green, #10b981);margin-top:4px;">
+      ₹ {{ total_period_payments|floatformat:2 }}
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Payments & credit recoveries</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #00c8ff;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Credit Fuel Volume" %}</span>
+    <div style="font-size:1.6rem;font-weight:700;color:var(--accent-blue, #00c8ff);margin-top:4px;">
+      {{ total_period_litres|floatformat:3 }} <span style="font-size:0.9rem;font-weight:500;">L</span>
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Dispensed on credit slips</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #8b5cf6;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Net Credit Flow" %}</span>
+    <div style="font-size:1.6rem;font-weight:700;color:var(--text-main);margin-top:4px;">
+      {% if net_credit_flow > 0 %}+{% endif %}₹ {{ net_credit_flow|floatformat:2 }}
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">
+      {% if net_credit_flow > 0 %}Credit balance expanding{% else %}Collections exceed sales{% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Detailed Customer Master Table -->
+<div class="panel" style="padding:0;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:12px;overflow:hidden;">
+  <div style="padding:16px 20px;border-bottom:1px solid var(--border-color, rgba(255,255,255,0.08));display:flex;justify-content:space-between;align-items:center;">
+    <h2 style="font-size:1.1rem;font-weight:600;margin:0;color:var(--text-main);">{% translate "Credit Customer Ledger Accounts" %}</h2>
+    <span style="font-size:0.85rem;color:var(--text-muted);">Showing {{ customer_rows|length }} customer accounts</span>
+  </div>
+
+  <div style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;text-align:left;font-size:0.86rem;">
+      <thead>
+        <tr style="background:rgba(255,255,255,0.02);border-bottom:1px solid var(--border-color, rgba(255,255,255,0.08));color:var(--text-muted);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">
+          <th style="padding:12px 16px;">{% translate "Customer Name" %}</th>
+          <th style="padding:12px 12px;">{% translate "Phone / Contact" %}</th>
+          <th style="padding:12px 14px;text-align:right;">{% translate "Opening (₹)" %}</th>
+          <th style="padding:12px 14px;text-align:right;color:var(--accent-blue, #00c8ff);">{% translate "Fuel (L)" %}</th>
+          <th style="padding:12px 14px;text-align:right;color:var(--accent-red, #ef4444);">{% translate "Sales (₹)" %}</th>
+          <th style="padding:12px 14px;text-align:right;color:var(--accent-green, #10b981);">{% translate "Payments (₹)" %}</th>
+          <th style="padding:12px 16px;text-align:right;font-weight:700;">{% translate "Closing Due (₹)" %}</th>
+          <th style="padding:12px 12px;text-align:center;">{% translate "Status" %}</th>
+          <th style="padding:12px 16px;text-align:center;">{% translate "Action" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in customer_rows %}
+        <tr style="border-bottom:1px solid var(--border-color, rgba(255,255,255,0.05));transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+          <td style="padding:12px 16px;font-weight:600;color:var(--text-main);">
+            <a href="{% url 'report_customer_statement' %}?debtor_id={{ r.debtor.id }}&start_date={{ start_date_str }}&end_date={{ end_date_str }}" style="color:var(--text-main);text-decoration:none;" onmouseover="this.style.color='var(--accent-blue, #00c8ff)'" onmouseout="this.style.color='var(--text-main)'">
+              {{ r.name }}
+            </a>
+          </td>
+          <td style="padding:12px 12px;font-family:monospace;font-size:0.8rem;color:var(--text-muted);">
+            {{ r.phone }}
+          </td>
+          <td style="padding:12px 14px;text-align:right;font-family:monospace;color:var(--text-main);">
+            ₹ {{ r.opening_balance|floatformat:2 }}
+          </td>
+          <td style="padding:12px 14px;text-align:right;font-family:monospace;color:var(--accent-blue, #00c8ff);">
+            {% if r.fuel_litres > 0 %}{{ r.fuel_litres|floatformat:3 }}{% else %}&mdash;{% endif %}
+          </td>
+          <td style="padding:12px 14px;text-align:right;font-family:monospace;color:var(--accent-red, #ef4444);font-weight:600;">
+            {% if r.sales_amount > 0 %}₹ {{ r.sales_amount|floatformat:2 }}{% else %}&mdash;{% endif %}
+          </td>
+          <td style="padding:12px 14px;text-align:right;font-family:monospace;color:var(--accent-green, #10b981);font-weight:600;">
+            {% if r.payments_amount > 0 %}₹ {{ r.payments_amount|floatformat:2 }}{% else %}&mdash;{% endif %}
+          </td>
+          <td style="padding:12px 16px;text-align:right;font-family:monospace;font-weight:700;font-size:0.95rem;color:{% if r.closing_balance > 0 %}var(--accent-red, #ef4444){% elif r.closing_balance < 0 %}var(--accent-blue, #00c8ff){% else %}var(--text-muted){% endif %};">
+            ₹ {{ r.closing_balance|floatformat:2 }}
+          </td>
+          <td style="padding:12px 12px;text-align:center;">
+            {% if r.status == 'OVER_LIMIT' %}
+              <span class="status-tag danger" style="font-size:0.7rem;padding:2px 8px;font-weight:700;">{% translate "OVER LIMIT" %}</span>
+            {% elif r.status == 'OUTSTANDING' %}
+              <span class="status-tag warning" style="font-size:0.7rem;padding:2px 8px;">{% translate "DUE" %}</span>
+            {% elif r.status == 'ADVANCE' %}
+              <span class="status-tag info" style="font-size:0.7rem;padding:2px 8px;">{% translate "ADVANCE" %}</span>
+            {% else %}
+              <span class="status-tag" style="font-size:0.7rem;padding:2px 8px;background:rgba(255,255,255,0.08);color:var(--text-muted);">{% translate "NIL" %}</span>
+            {% endif %}
+          </td>
+          <td style="padding:12px 16px;text-align:center;">
+            <a class="button button-secondary" href="{% url 'report_customer_statement' %}?debtor_id={{ r.debtor.id }}&start_date={{ start_date_str }}&end_date={{ end_date_str }}" style="padding:4px 10px;font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;">
+              <i data-lucide="file-text" style="width:13px;height:13px;"></i>
+              {% translate "Statement" %}
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="9" style="padding:32px;text-align:center;color:var(--text-muted);">
+            <i data-lucide="inbox" style="width:36px;height:36px;margin-bottom:8px;opacity:0.5;"></i>
+            <p style="margin:0;font-size:0.95rem;">{% translate "No credit customers found matching the search or status filter." %}</p>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot style="background:rgba(255,255,255,0.03);border-top:2px solid var(--border-color, rgba(255,255,255,0.15));font-weight:700;">
+        <tr>
+          <td colspan="2" style="padding:14px 16px;color:var(--text-main);text-transform:uppercase;">{% translate "Grand Totals" %}</td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--text-main);">₹ {{ total_opening_balance|floatformat:2 }}</td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--accent-blue, #00c8ff);">{{ total_period_litres|floatformat:3 }} L</td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--accent-red, #ef4444);">₹ {{ total_period_sales|floatformat:2 }}</td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--accent-green, #10b981);">₹ {{ total_period_payments|floatformat:2 }}</td>
+          <td style="padding:14px 16px;text-align:right;font-family:monospace;font-size:1rem;color:var(--accent-red, #ef4444);">₹ {{ total_closing_balance|floatformat:2 }}</td>
+          <td colspan="2"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endblock %}

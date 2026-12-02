@@ -1,0 +1,115 @@
+<svg viewBox="0 0 640 400" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="pStrokeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="50%" stop-color="#2563FF" />
+      <stop offset="100%" stop-color="#00D2FF" />
+    </linearGradient>
+
+    <linearGradient id="dLoopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00F0FF" />
+      <stop offset="60%" stop-color="#2563FF" />
+      <stop offset="100%" stop-color="#0A58CA" />
+    </linearGradient>
+
+    <linearGradient id="xSlashGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF" />
+      <stop offset="100%" stop-color="#2563FF" />
+    </linearGradient>
+
+    <linearGradient id="amberWaveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="50%" stop-color="#FBBF24" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+
+    <linearGradient id="chartBarGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#34D399" />
+    </linearGradient>
+
+    <linearGradient id="wordmarkGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="65%" stop-color="#E0F2FE" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+
+    <filter id="neonGlowCyan" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <filter id="amberGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Ambient Backdrop -->
+  <circle cx="320" cy="140" r="120" fill="url(#pStrokeGrad)" opacity="0.12" />
+
+  <!-- Monogram PDX -->
+  <g transform="translate(65, 10) scale(0.95)">
+    <!-- Amber Top Arc -->
+    <path d="M 330 70 C 390 40 440 65 460 95" fill="none" stroke="url(#amberWaveGrad)" stroke-width="7" stroke-linecap="round" filter="url(#amberGlow)" opacity="0.9" />
+
+    <!-- Cyber Circuit Traces & Nodes -->
+    <g stroke="#00E5FF" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#neonGlowCyan)">
+      <path d="M 360 75 L 390 48 L 430 48" />
+      <path d="M 390 48 L 410 28 L 450 28" />
+      <circle cx="430" cy="48" r="4.5" fill="#00E5FF" />
+      <circle cx="450" cy="28" r="4.5" fill="#00E5FF" />
+      <circle cx="360" cy="75" r="3.5" fill="#00E5FF" />
+    </g>
+
+    <!-- LETTER "P" -->
+    <path d="M 120 185 L 175 65 C 235 60 280 85 270 145 C 262 195 210 205 160 205 L 145 235" 
+          fill="none" stroke="url(#pStrokeGrad)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Lower Amber Wave -->
+    <path d="M 105 220 C 125 210 160 205 185 180 C 195 170 190 155 175 165 C 150 180 120 190 105 220 Z" 
+          fill="url(#amberWaveGrad)" filter="url(#amberGlow)" />
+
+    <!-- Nozzle & Droplet -->
+    <g fill="#00D2FF" transform="translate(142, 90) scale(0.95)">
+      <path d="M 20 50 C 20 40 32 32 45 32 L 65 32 C 72 32 78 38 78 45 L 76 60 C 76 66 70 72 63 72 L 40 72 C 30 72 20 62 20 50 Z" opacity="0.9" />
+      <path d="M 65 35 C 75 25 90 20 102 24 C 104 25 102 29 98 30 C 88 28 78 33 72 40 Z" fill="#38BDF8" />
+      <path d="M 92 48 C 92 48 100 60 100 65 C 100 70 96 74 92 74 C 88 74 84 70 84 65 C 84 60 92 48 92 48 Z" fill="url(#amberWaveGrad)" filter="url(#amberGlow)" />
+    </g>
+
+    <!-- LETTER "D" -->
+    <path d="M 235 75 C 310 70 375 105 365 170 C 355 225 295 240 215 238 L 260 216 C 315 216 345 195 348 165 C 352 125 305 95 250 96 Z" 
+          fill="url(#dLoopGrad)" />
+
+    <!-- Analytics Bars -->
+    <g transform="translate(252, 175)">
+      <rect x="0" y="24" width="10" height="20" rx="3" fill="url(#chartBarGrad)" />
+      <rect x="15" y="12" width="10" height="32" rx="3" fill="url(#chartBarGrad)" />
+      <rect x="30" y="0" width="10" height="44" rx="3" fill="url(#chartBarGrad)" />
+    </g>
+
+    <!-- LETTER "X" -->
+    <path d="M 335 236 L 440 78 L 472 78 L 367 236 Z" fill="url(#xSlashGrad1)" />
+    <path d="M 465 236 L 385 125 L 412 110 L 495 236 Z" fill="url(#pStrokeGrad)" />
+  </g>
+
+  <!-- Wordmark PDX OS -->
+  <text x="320" y="315" text-anchor="middle" font-family="'Orbitron', 'Inter', -apple-system, sans-serif" font-weight="900" font-size="58" letter-spacing="4" fill="url(#wordmarkGrad)">
+    PDX <tspan fill="#00E5FF">OS</tspan>
+  </text>
+
+  <!-- Subtitle with Glowing Lines -->
+  <g transform="translate(0, 352)">
+    <line x1="120" y1="0" x2="200" y2="0" stroke="#00E5FF" stroke-width="2" stroke-linecap="round" opacity="0.8" />
+    <text x="320" y="5" text-anchor="middle" font-family="'Rajdhani', 'Inter', sans-serif" font-weight="700" font-size="15" letter-spacing="7" fill="#94A3B8">
+      PANDEY PUMP MANAGEMENT
+    </text>
+    <line x1="440" y1="0" x2="520" y2="0" stroke="#00E5FF" stroke-width="2" stroke-linecap="round" opacity="0.8" />
+  </g>
+</svg>

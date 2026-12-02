@@ -1,0 +1,633 @@
+{% extends 'pump/base.html' %}
+{% load i18n interface %}
+
+{% block content %}
+<div class="forecourt-full-screen-ledger">
+  <!-- Top Bar: Header with Live Rates Ticker -->
+  <div class="forecourt-header-bar">
+    <div class="forecourt-title-group">
+      <p class="eyebrow">{% translate "DEBTOR ACCOUNTS · FORECOURT CREDIT DESK" %}</p>
+      <h1>
+        <span>⛽</span>
+        <span>{% translate "Record Debtor Fuel Sale" %}</span>
+      </h1>
+      <p class="subheading">{% translate "High-speed forecourt entry with bi-directional auto-calculation and live fuel rates" %}</p>
+    </div>
+
+    <div class="forecourt-rates-ticker">
+      <!-- Live Petrol Rate Pill -->
+      <div class="rate-ticker-pill petrol-pill" id="ticker-petrol-pill" title="{% translate "Today's Selling Price for Petrol (MS)" %}">
+        <div class="pill-dot dot-petrol"></div>
+        <div class="pill-meta">
+          <span class="pill-label">{% translate "Petrol (MS) Today" %}</span>
+          <span class="pill-price">₹<strong id="banner-petrol-rate">{{ today_prices.PETROL|floatformat:2 }}</strong> / L</span>
+        </div>
+      </div>
+
+      <!-- Live Diesel Rate Pill -->
+      <div class="rate-ticker-pill diesel-pill" id="ticker-diesel-pill" title="{% translate "Today's Selling Price for Diesel (HSD)" %}">
+        <div class="pill-dot dot-diesel"></div>
+        <div class="pill-meta">
+          <span class="pill-label">{% translate "Diesel (HSD) Today" %}</span>
+          <span class="pill-price">₹<strong id="banner-diesel-rate">{{ today_prices.DIESEL|floatformat:2 }}</strong> / L</span>
+        </div>
+      </div>
+
+      <a href="{% url back_url %}" class="forecourt-cancel-btn" style="width:auto;padding:8px 16px;">
+        {% translate "← Back to Debtors" %}
+      </a>
+    </div>
+  </div>
+
+  <form method="post" id="credit-sale-form" novalidate>
+    {% csrf_token %}
+    
+    {% if form.non_field_errors %}
+    <div class="flash" style="background:#EF4444;color:#fff;margin-bottom:16px;border-radius:10px;padding:12px 18px;">
+      {{ form.non_field_errors }}
+    </div>
+    {% endif %}
+
+    <div class="forecourt-main-grid">
+      <!-- LEFT HERO COLUMN: Fuel Selector & Digital Gauges -->
+      <div class="forecourt-calc-panel">
+        <!-- 1. Fuel Product Tabs -->
+        <div>
+          <label class="forecourt-section-label">{% translate "1. SELECT FUEL PRODUCT" %}</label>
+          <div class="fuel-buttons-row">
+            <button type="button" class="fuel-tab-btn active" data-fuel="PETROL" id="btn-fuel-petrol">
+              <span class="fuel-tab-icon">⛽</span>
+              <div class="fuel-tab-info">
+                <span class="fuel-tab-name">{% translate "Petrol (MS)" %}</span>
+                <span class="fuel-tab-rate">₹{{ today_prices.PETROL|floatformat:2 }} / L</span>
+              </div>
+              <span class="fuel-tab-indicator">{% translate "Selected" %}</span>
+            </button>
+
+            <button type="button" class="fuel-tab-btn" data-fuel="DIESEL" id="btn-fuel-diesel">
+              <span class="fuel-tab-icon">🚚</span>
+              <div class="fuel-tab-info">
+                <span class="fuel-tab-name">{% translate "Diesel (HSD)" %}</span>
+                <span class="fuel-tab-rate">₹{{ today_prices.DIESEL|floatformat:2 }} / L</span>
+              </div>
+              <span class="fuel-tab-indicator">{% translate "Selected" %}</span>
+            </button>
+
+            <button type="button" class="fuel-tab-btn" data-fuel="" id="btn-fuel-amount-only">
+              <span class="fuel-tab-icon">📝</span>
+              <div class="fuel-tab-info">
+                <span class="fuel-tab-name">{% translate "Amount Only" %}</span>
+                <span class="fuel-tab-rate">{% translate "Direct Credit" %}</span>
+              </div>
+              <span class="fuel-tab-indicator">{% translate "Selected" %}</span>
+            </button>
+          </div>
+          <!-- Hidden or fallback fuel select -->
+          <div style="display:none;">
+            {{ form.fuel_product }}
+          </div>
+          {% if form.fuel_product.errors %}
+          <div style="color:#EF4444;font-size:11px;margin-top:4px;">{{ form.fuel_product.errors }}</div>
+          {% endif %}
+        </div>
+
+        <!-- 2. Digital Gauges Grid (Selling Rate, Litres, Total Amount) -->
+        <div>
+          <label class="forecourt-section-label">{% translate "2. FORECOURT CALCULATOR (ENTER AMOUNT OR LITRES)" %}</label>
+          <div class="forecourt-gauges-grid" id="gauges-container">
+            <!-- Gauge A: Selling Rate -->
+            <div class="gauge-card rate-gauge" id="card-rate">
+              <div class="gauge-head">
+                <span class="gauge-title">{% translate "SELLING RATE (₹/L)" %}</span>
+                <span class="gauge-chip" id="rate-source-chip" style="background:rgba(0,200,255,0.18);color:#00C8FF;font-weight:700;">
+                  🔒 {% translate "Product Rate" %}
+                </span>
+              </div>
+              <div class="gauge-input-wrapper" style="border-color:rgba(0,200,255,0.4);background:rgba(8,25,45,0.85);">
+                <span class="gauge-prefix">₹</span>
+                {{ form.saved_rate }}
+                <span class="gauge-suffix">/ L</span>
+              </div>
+              <span class="gauge-sub" id="rate-subtext" style="color:#00C8FF;font-weight:600;">
+                {% translate "Rate is determined by the selected fuel product" %}
+              </span>
+              {% if form.saved_rate.errors %}
+              <div style="color:#EF4444;font-size:11px;">{{ form.saved_rate.errors }}</div>
+              {% endif %}
+            </div>
+
+            <!-- Gauge B: Fuel Quantity (Litres) -->
+            <div class="gauge-card litres-gauge" id="card-quantity">
+              <div class="gauge-head">
+                <span class="gauge-title">{% translate "FUEL QUANTITY (L)" %}</span>
+                <span class="gauge-chip status-litres" id="litres-status-chip">{% translate "Auto / Manual" %}</span>
+              </div>
+              <div class="gauge-input-wrapper">
+                {{ form.quantity }}
+                <span class="gauge-suffix">LTR</span>
+              </div>
+              <span class="gauge-sub">{% translate "Type litres to calculate amount" %}</span>
+              {% if form.quantity.errors %}
+              <div style="color:#EF4444;font-size:11px;">{{ form.quantity.errors }}</div>
+              {% endif %}
+            </div>
+
+            <!-- Gauge C: Total Sale Amount (₹) -->
+            <div class="gauge-card amount-gauge" id="card-amount">
+              <div class="gauge-head">
+                <span class="gauge-title">{% translate "TOTAL AMOUNT (₹)" %}</span>
+                <span class="gauge-chip status-amount" id="amount-status-chip">{% translate "Auto / Manual" %}</span>
+              </div>
+              <div class="gauge-input-wrapper">
+                <span class="gauge-prefix">₹</span>
+                {{ form.amount }}
+              </div>
+              <span class="gauge-sub">{% translate "Type amount to calculate litres" %}</span>
+              {% if form.amount.errors %}
+              <div style="color:#EF4444;font-size:11px;">{{ form.amount.errors }}</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Live Reactive Calculation Banner -->
+        <div class="live-calc-strip" id="live-calc-strip">
+          <div class="calc-strip-icon">⚡</div>
+          <div class="calc-strip-content">
+            <span class="calc-strip-badge">{% translate "LIVE AUTO-CALCULATION STATUS" %}</span>
+            <div class="calc-strip-formula" id="calc-formula-display">
+              {% translate "Enter litres or amount to calculate automatically" %}
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Quick Presets for forecourt speed -->
+        <div class="forecourt-presets" id="presets-panel">
+          <span class="presets-label">{% translate "FAST RUPEES:" %}</span>
+          <div class="preset-buttons">
+            <button type="button" class="preset-btn" data-amt="500">₹500</button>
+            <button type="button" class="preset-btn" data-amt="1000">₹1,000</button>
+            <button type="button" class="preset-btn" data-amt="2000">₹2,000</button>
+            <button type="button" class="preset-btn" data-amt="3000">₹3,000</button>
+            <button type="button" class="preset-btn" data-amt="5000">₹5,000</button>
+          </div>
+
+          <span class="presets-label" style="margin-left:12px;">{% translate "FAST LITRES:" %}</span>
+          <div class="preset-buttons">
+            <button type="button" class="preset-btn preset-ltr" data-ltr="5">5 L</button>
+            <button type="button" class="preset-btn preset-ltr" data-ltr="10">10 L</button>
+            <button type="button" class="preset-btn preset-ltr" data-ltr="20">20 L</button>
+            <button type="button" class="preset-btn preset-ltr" data-ltr="50">50 L</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDEBAR: Customer, Vehicle, Shift, Staff & Action Dock -->
+      <div class="forecourt-sidebar-panel">
+        <!-- Card 1: Customer & Vehicle -->
+        <div class="forecourt-card">
+          <div class="forecourt-card-head">
+            <h3>{% translate "Customer & Vehicle" %}</h3>
+            {% if add_debtor_link %}
+            <a href="{% url 'debtor_add' %}" class="quick-link" target="_blank">{% translate "+ New Account" %}</a>
+            {% endif %}
+          </div>
+          <div class="forecourt-fields">
+            <div class="field">
+              <label for="id_debtor">{% translate "Debtor / Credit Account" %} <span class="required">*</span></label>
+              {{ form.debtor }}
+              <div id="debtor-balance-preview" class="debtor-preview" style="display:none;margin-top:6px;">
+                <span>{% translate "Current Outstanding:" %} <strong id="debtor-balance-amount">₹0.00</strong></span>
+              </div>
+              {% if form.debtor.errors %}
+              <div style="color:#EF4444;font-size:11px;">{{ form.debtor.errors }}</div>
+              {% endif %}
+            </div>
+
+            <div class="field">
+              <label for="id_vehicle_number">{% translate "Vehicle Registration Number" %}</label>
+              {{ form.vehicle_number }}
+              <small class="field-hint">{% translate "e.g. UP 53 AB 1234 or fleet truck #" %}</small>
+              {% if form.vehicle_number.errors %}
+              <div style="color:#EF4444;font-size:11px;">{{ form.vehicle_number.errors }}</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Forecourt Linkage (Shift & Staff) -->
+        <div class="forecourt-card">
+          <div class="forecourt-card-head">
+            <h3>{% translate "Shift & Staff Linkage" %}</h3>
+            <span class="badge badge-info" style="font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(8,123,255,0.2);color:#00C8FF;">
+              {% translate "Handover Sync" %}
+            </span>
+          </div>
+          <div class="forecourt-fields">
+            <!-- Separate Date & Shift Controls -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">
+              <div class="field" style="margin:0;">
+                <label for="id_credit_shift_date" style="font-size:12px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:4px;">
+                  <i data-lucide="calendar" style="width:13px;height:13px;vertical-align:middle;"></i>
+                  {% translate "Shift Date" %}
+                </label>
+                <input type="date" id="id_credit_shift_date" class="forecourt-input" style="height:38px;padding:6px 10px;">
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="id_credit_shift_num" style="font-size:12px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:4px;">
+                  <i data-lucide="clock" style="width:13px;height:13px;vertical-align:middle;"></i>
+                  {% translate "Shift" %}
+                </label>
+                <select id="id_credit_shift_num" class="forecourt-select" style="height:38px;padding:6px 10px;">
+                  <option value="1">{% translate "Shift 1 (Day)" %}</option>
+                  <option value="2">{% translate "Shift 2 (Night)" %}</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="id_shift" style="display:flex;justify-content:space-between;align-items:center;">
+                <span>{% translate "Recorded Shift" %} <span class="required">*</span></span>
+                <span id="shift-sync-badge" style="font-size:10px;background:rgba(0,212,122,0.15);color:#00D47A;padding:1px 6px;border-radius:4px;">✓ {% translate "Synced" %}</span>
+              </label>
+              {{ form.shift }}
+              {% if form.shift.errors %}
+              <div style="color:#EF4444;font-size:11px;">{{ form.shift.errors }}</div>
+              {% endif %}
+            </div>
+
+            <div class="field">
+              <label for="id_salesperson">{% translate "Duty Salesperson (DSM)" %} <span class="required">*</span></label>
+              {{ form.salesperson }}
+              <small id="dsm-fuel-hint" class="field-hint" style="color:#00C8FF;"></small>
+              {% if form.salesperson.errors %}
+              <div style="color:#EF4444;font-size:11px;">{{ form.salesperson.errors }}</div>
+              {% endif %}
+            </div>
+
+            <div class="field">
+              <label for="id_reference">{% translate "Credit Slip Voucher #" %}</label>
+              {{ form.reference }}
+              <small class="field-hint">{% translate "Auto-generated credit slip voucher reference" %}</small>
+              {% if form.reference.errors %}
+              <div style="color:#EF4444;font-size:11px;">{{ form.reference.errors }}</div>
+              {% endif %}
+            </div>
+
+            <div class="field">
+              <label for="id_notes">{% translate "Notes / Driver / Remarks" %}</label>
+              {{ form.notes }}
+              {% if form.notes.errors %}
+              <div style="color:#EF4444;font-size:11px;">{{ form.notes.errors }}</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Card -->
+        <div class="forecourt-action-card">
+          <button type="submit" class="forecourt-submit-btn" id="submit-credit-sale-btn">
+            <span>💾 {% translate "Save Debtor Credit Sale" %}</span>
+            <small>{% translate "Allocates fuel sale to customer & updates handover" %}</small>
+          </button>
+          <a href="{% url back_url %}" class="forecourt-cancel-btn">
+            {% translate "Cancel and Return" %}
+          </a>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Reactive Bi-Directional Auto-Calculation Engine -->
+<script>
+(function() {
+  const todayPrices = {{ today_prices_json|safe }};
+  const shiftRates = {{ shift_rates_json|safe }};
+  const shiftSalespeople = {{ shift_salespeople_json|safe }};
+  const debtorsData = {{ debtors_data_json|safe }};
+
+  const fuelSelect = document.getElementById('id_fuel_product');
+  const rateInput = document.getElementById('id_saved_rate');
+  const quantityInput = document.getElementById('id_quantity');
+  const amountInput = document.getElementById('id_amount');
+  const shiftSelect = document.getElementById('id_shift');
+  const salespersonSelect = document.getElementById('id_salesperson');
+  const debtorSelect = document.getElementById('id_debtor');
+  const formulaDisplay = document.getElementById('calc-formula-display');
+  const calcStrip = document.getElementById('live-calc-strip');
+  const rateSourceChip = document.getElementById('rate-source-chip');
+  const rateSubtext = document.getElementById('rate-subtext');
+  const debtorPreview = document.getElementById('debtor-balance-preview');
+  const debtorAmount = document.getElementById('debtor-balance-amount');
+  const dsmFuelHint = document.getElementById('dsm-fuel-hint');
+  const form = document.getElementById('credit-sale-form');
+
+  let activeFuel = (fuelSelect && fuelSelect.value) ? fuelSelect.value : 'PETROL';
+  let lastEditedField = 'amount'; // 'amount' | 'quantity'
+
+  // Helper: Get effective rate for fuel product
+  function getEffectiveRate(fuel) {
+    if (!fuel) return 0;
+    const currentShift = shiftSelect ? shiftSelect.value : null;
+    if (currentShift && shiftRates[currentShift] && shiftRates[currentShift][fuel]) {
+      return parseFloat(shiftRates[currentShift][fuel]);
+    }
+    return parseFloat(todayPrices[fuel]) || 0;
+  }
+
+  // Update Fuel Tab UI
+  function updateFuelTabUI(fuel) {
+    activeFuel = fuel;
+    if (fuelSelect) fuelSelect.value = fuel;
+
+    document.querySelectorAll('.fuel-tab-btn').forEach(btn => {
+      if (btn.getAttribute('data-fuel') === fuel) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    });
+
+    const isAmountOnly = !fuel;
+    const cardRate = document.getElementById('card-rate');
+    const cardQuantity = document.getElementById('card-quantity');
+    const presetsPanel = document.getElementById('presets-panel');
+
+    if (isAmountOnly) {
+      if (cardRate) cardRate.style.opacity = '0.4';
+      if (cardQuantity) cardQuantity.style.opacity = '0.4';
+      if (rateInput) { rateInput.value = ''; rateInput.readOnly = true; }
+      if (quantityInput) { quantityInput.value = ''; quantityInput.readOnly = true; }
+      if (rateSourceChip) rateSourceChip.textContent = 'N/A';
+      if (rateSubtext) rateSubtext.textContent = 'Amount-only credit sale (no product rate)';
+      formulaDisplay.textContent = 'Direct credit entry (no fuel product or quantity tracked)';
+    } else {
+      if (cardRate) cardRate.style.opacity = '1';
+      if (cardQuantity) cardQuantity.style.opacity = '1';
+      if (rateInput) rateInput.readOnly = true; // Rate is strictly derived from the product selected!
+      if (quantityInput) quantityInput.readOnly = false;
+
+      const rate = getEffectiveRate(fuel);
+      if (rateInput && rate > 0) {
+        rateInput.value = rate.toFixed(2);
+      }
+      const fuelLabel = fuel === 'PETROL' ? 'Petrol (MS)' : 'Diesel (HSD)';
+      if (rateSourceChip) {
+        rateSourceChip.innerHTML = '🔒 ' + fuelLabel + ' Rate';
+      }
+      if (rateSubtext) {
+        rateSubtext.textContent = 'Rate is locked to ' + fuelLabel + ' selling price: ₹' + rate.toFixed(2) + ' / L';
+      }
+      // Recalculate based on whichever field was last edited
+      recalculate(lastEditedField);
+    }
+  }
+
+  // Trigger visual pulse on calc strip
+  function pulseCalc() {
+    if (calcStrip) {
+      calcStrip.classList.add('pulse-calc');
+      setTimeout(() => calcStrip.classList.remove('pulse-calc'), 400);
+    }
+  }
+
+  // Core bi-directional calculation
+  function recalculate(source) {
+    if (!activeFuel) {
+      const amt = parseFloat(amountInput.value);
+      if (!isNaN(amt) && amt > 0) {
+        formulaDisplay.textContent = 'Direct credit entry: ₹' + amt.toFixed(2);
+      }
+      return;
+    }
+
+    const rate = parseFloat(rateInput ? rateInput.value : 0);
+    if (isNaN(rate) || rate <= 0) {
+      formulaDisplay.textContent = 'Select a fuel product to apply its selling rate';
+      return;
+    }
+
+    if (source === 'amount') {
+      lastEditedField = 'amount';
+      const amt = parseFloat(amountInput.value);
+      if (!isNaN(amt) && amt > 0) {
+        const litres = amt / rate;
+        if (quantityInput) quantityInput.value = litres.toFixed(3);
+        const fuelName = activeFuel === 'PETROL' ? 'Petrol (MS)' : 'Diesel (HSD)';
+        formulaDisplay.textContent = '⚡ ' + fuelName + ' @ ₹' + rate.toFixed(2) + '/L: ₹' + amt.toFixed(2) + ' ÷ ₹' + rate.toFixed(2) + ' = ' + litres.toFixed(3) + ' Litres';
+        pulseCalc();
+      } else if (amountInput.value === '') {
+        if (quantityInput) quantityInput.value = '';
+        formulaDisplay.textContent = 'Enter litres or amount to calculate automatically';
+      }
+    } else if (source === 'quantity') {
+      lastEditedField = 'quantity';
+      const qty = parseFloat(quantityInput.value);
+      if (!isNaN(qty) && qty > 0) {
+        const amt = qty * rate;
+        if (amountInput) amountInput.value = amt.toFixed(2);
+        const fuelName = activeFuel === 'PETROL' ? 'Petrol (MS)' : 'Diesel (HSD)';
+        formulaDisplay.textContent = '⚡ ' + fuelName + ' @ ₹' + rate.toFixed(2) + '/L: ' + qty.toFixed(3) + ' L × ₹' + rate.toFixed(2) + ' = ₹' + amt.toFixed(2);
+        pulseCalc();
+      } else if (quantityInput.value === '') {
+        if (amountInput) amountInput.value = '';
+        formulaDisplay.textContent = 'Enter litres or amount to calculate automatically';
+      }
+    } else if (source === 'rate' || source === 'product') {
+      // Recalculate based on last edited field
+      if (lastEditedField === 'quantity') {
+        recalculate('quantity');
+      } else {
+        recalculate('amount');
+      }
+    }
+  }
+
+  // Event Listeners for Fuel Buttons
+  document.querySelectorAll('.fuel-tab-btn').forEach(btn => {
+    btn.addEventListener('click', function(e) {
+      e.preventDefault();
+      const fuel = this.getAttribute('data-fuel');
+      updateFuelTabUI(fuel);
+    });
+  });
+
+  // Event Listeners for Amount & Quantity Inputs
+  if (amountInput) {
+    amountInput.addEventListener('input', () => recalculate('amount'));
+    amountInput.addEventListener('change', () => recalculate('amount'));
+  }
+
+  if (quantityInput) {
+    quantityInput.addEventListener('input', () => recalculate('quantity'));
+    quantityInput.addEventListener('change', () => recalculate('quantity'));
+  }
+
+  if (rateInput) {
+    rateInput.addEventListener('input', () => recalculate('rate'));
+    rateInput.addEventListener('change', () => recalculate('rate'));
+  }
+
+  // Quick Preset Buttons
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', function(e) {
+      e.preventDefault();
+      const amt = this.getAttribute('data-amt');
+      const ltr = this.getAttribute('data-ltr');
+      if (amt && amountInput) {
+        amountInput.value = parseFloat(amt).toFixed(2);
+        amountInput.focus();
+        recalculate('amount');
+      } else if (ltr && quantityInput) {
+        quantityInput.value = parseFloat(ltr).toFixed(3);
+        quantityInput.focus();
+        recalculate('quantity');
+      }
+    });
+  });
+
+  // Debtor Selection Listener
+  function updateDebtorPreview() {
+    if (!debtorSelect || !debtorPreview || !debtorAmount) return;
+    const dId = debtorSelect.value;
+    if (dId && debtorsData[dId]) {
+      const d = debtorsData[dId];
+      debtorAmount.textContent = '₹' + d.balance.toFixed(2);
+      debtorPreview.style.display = 'block';
+    } else {
+      debtorPreview.style.display = 'none';
+    }
+  }
+  if (debtorSelect) {
+    debtorSelect.addEventListener('change', updateDebtorPreview);
+    updateDebtorPreview();
+  }
+
+  // Shift & Salesperson Change Listener
+  function updateShiftAndSalesperson() {
+    const shiftId = shiftSelect ? shiftSelect.value : null;
+    const spId = salespersonSelect ? salespersonSelect.value : null;
+
+    if (shiftId && shiftRates[shiftId]) {
+      // Update fuel rate based on shift rates
+      const currentRate = getEffectiveRate(activeFuel);
+      if (rateInput && currentRate > 0) {
+        rateInput.value = currentRate.toFixed(2);
+        recalculate('rate');
+      }
+    }
+
+    if (shiftId && spId && shiftSalespeople[shiftId] && shiftSalespeople[shiftId][spId]) {
+      const fuels = shiftSalespeople[shiftId][spId];
+      if (fuels && fuels.length > 0) {
+        dsmFuelHint.textContent = 'DSM assigned to: ' + fuels.join(', ');
+        // If activeFuel is not among assigned, suggest switching
+        if (activeFuel && !fuels.includes(activeFuel) && fuels.length === 1) {
+          updateFuelTabUI(fuels[0]);
+        }
+      } else {
+        dsmFuelHint.textContent = '';
+      }
+    } else {
+      if (dsmFuelHint) dsmFuelHint.textContent = '';
+    }
+  }
+
+  if (shiftSelect) shiftSelect.addEventListener('change', updateShiftAndSalesperson);
+  if (salespersonSelect) salespersonSelect.addEventListener('change', updateShiftAndSalesperson);
+
+  // Synchronize separate Date & Shift Number inputs with id_shift
+  const creditShiftDate = document.getElementById('id_credit_shift_date');
+  const creditShiftNum = document.getElementById('id_credit_shift_num');
+
+  function syncInputsFromShiftSelect() {
+    if (!shiftSelect || !creditShiftDate || !creditShiftNum) return;
+    const opt = shiftSelect.options[shiftSelect.selectedIndex];
+    if (opt && opt.value) {
+      const txt = opt.textContent.trim();
+      const m = txt.match(/(\d{4}-\d{2}-\d{2})\s*(?:\/|\·)\s*Shift\s*(\d+)/i);
+      if (m) {
+        creditShiftDate.value = m[1];
+        creditShiftNum.value = m[2];
+      }
+    }
+  }
+
+  function syncShiftSelectFromInputs() {
+    if (!shiftSelect || !creditShiftDate || !creditShiftNum) return;
+    const dVal = creditShiftDate.value;
+    const nVal = creditShiftNum.value;
+    if (!dVal || !nVal) return;
+
+    let found = false;
+    for (let i = 0; i < shiftSelect.options.length; i++) {
+      const opt = shiftSelect.options[i];
+      if (opt.textContent.includes(dVal) && opt.textContent.includes('Shift ' + nVal)) {
+        shiftSelect.value = opt.value;
+        found = true;
+        break;
+      }
+    }
+    const badge = document.getElementById('shift-sync-badge');
+    if (found) {
+      if (badge) {
+        badge.textContent = '✓ Synced';
+        badge.style.color = '#00D47A';
+        badge.style.background = 'rgba(0,212,122,0.15)';
+      }
+      shiftSelect.dispatchEvent(new Event('change'));
+    } else {
+      if (badge) {
+        badge.textContent = '⚠️ Shift not recorded';
+        badge.style.color = '#EF4444';
+        badge.style.background = 'rgba(239,68,68,0.15)';
+      }
+    }
+  }
+
+  if (creditShiftDate) creditShiftDate.addEventListener('change', syncShiftSelectFromInputs);
+  if (creditShiftNum) creditShiftNum.addEventListener('change', syncShiftSelectFromInputs);
+  if (shiftSelect) shiftSelect.addEventListener('change', syncInputsFromShiftSelect);
+  syncInputsFromShiftSelect();
+
+  // Form Submit: Ensure exact numerical synchronization
+  if (form) {
+    form.addEventListener('submit', function() {
+      if (activeFuel && rateInput && quantityInput && amountInput) {
+        const rate = parseFloat(rateInput.value);
+        const qty = parseFloat(quantityInput.value);
+        if (!isNaN(rate) && !isNaN(qty) && qty > 0) {
+          // Normalize amount = qty * rate to 2 decimals to match backend Decimal exactness
+          amountInput.value = (qty * rate).toFixed(2);
+        }
+      }
+    });
+  }
+
+  // Initialize on page load
+  if (activeFuel) {
+    updateFuelTabUI(activeFuel);
+  } else {
+    updateFuelTabUI('PETROL');
+  }
+  updateShiftAndSalesperson();
+
+  // If initial values already present, trigger calculation
+  if (quantityInput && quantityInput.value && (!amountInput || !amountInput.value)) {
+    recalculate('quantity');
+  } else if (amountInput && amountInput.value) {
+    recalculate('amount');
+  }
+
+  // Keyboard shortcut: Ctrl + Enter to submit
+  document.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      const submitBtn = document.getElementById('submit-credit-sale-btn');
+      if (submitBtn) submitBtn.click();
+    }
+  });
+
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends 'pump/base.html' %}{% load i18n %}{% block content %}
+<div style="max-width:440px;margin:40px auto;padding:32px;background:var(--panel-bg,#fff);border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);border:1px solid var(--border,#e2e8f0);text-align:center">
+  <div style="font-size:2.8rem;margin-bottom:12px">🔐</div>
+  <h1 style="font-size:1.5rem;margin:0 0 8px">{% translate "Two-Factor Authentication" %}</h1>
+  <p style="color:var(--muted,#64748b);font-size:0.9rem;margin:0 0 24px">
+    {% translate "Enter the 6-digit verification code from your authenticator app, or an 8-character recovery backup code." %}
+  </p>
+
+  {% if form.errors %}
+  <div class="flash flash-error" style="margin-bottom:20px;text-align:left">
+    {% for field, errors in form.errors.items %}
+      {% for error in errors %}<p style="margin:2px 0">{{ error }}</p>{% endfor %}
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <form method="post" action="{% url 'two_factor_verify' %}">
+    {% csrf_token %}
+    <div style="margin-bottom:20px">
+      {{ form.code }}
+    </div>
+
+    <button type="submit" class="button" style="width:100%;padding:12px;font-size:1rem;font-weight:700">
+      {% translate "Verify & Sign In →" %}
+    </button>
+  </form>
+
+  <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border,#e2e8f0);font-size:0.8rem;color:var(--muted,#64748b)">
+    <p>{% translate "Signing in as:" %} <strong>{{ user.username }}</strong></p>
+    <a href="{% url 'logout' %}" style="color:var(--accent,#0284c7)">{% translate "Sign in with a different account" %}</a>
+  </div>
+</div>
+{% endblock %}

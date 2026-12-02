@@ -5,6 +5,11 @@ from . import models as m
 from .day_close import SOURCES
 
 
+def validate_not_closed(target_date):
+    if target_date and m.BusinessDayClose.objects.filter(status='CLOSED', date__gte=target_date).exists():
+        raise ValidationError('This date is in a closed period. The owner must reopen later closed days before changing it.')
+
+
 def guarded_dates(instance):
     for path in SOURCES[type(instance).__name__]:
         value = instance

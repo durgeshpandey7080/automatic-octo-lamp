@@ -1,1 +1,128 @@
-{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}<style>#ai-wait[hidden]{display:none}</style><div class="page-heading"><div><p class="eyebrow">{% translate "LOCAL AI · OWNER ONLY" %}</p><h1>{% translate "Your daily briefing." %}</h1><p class="subheading">{% translate "Review verified daily facts and let local AI prioritise the checks." %}</p></div><a class="button button-secondary" href="{% url 'owner_dashboard' %}">{% translate "Both stations dashboard" %}</a></div><section class="panel" style="padding:24px"><p>{% translate "Local model:" %} <strong>{{ model }}</strong>{% translate ". Cloud features are disabled. Only verified check descriptions and selected summary amounts are supplied; customer names, employee details, notes, passwords and files are excluded. The model has no tools and cannot change business records." %}</p><form method="post" class="control-form" id="ai-briefing-form">{% csrf_token %}{{ form.as_p }}<button class="button" id="ai-generate">{% translate "Generate local briefing" %}</button><p id="ai-wait" role="status" hidden>{% translate "Generating on this PC… this can take up to 50 seconds. Your records remain available in another tab." %}</p></form></section>{% if answer %}<section class="panel" style="padding:24px;margin-top:24px"><p class="eyebrow">{% translate "LOCAL AI PRIORITIES · VERIFIED FACTS ·" %} {{ answer.model }}</p><h2>{% translate "Briefing for" %} {{ as_of|date:'d M Y' }}</h2><p class="muted">{% translate "Generated" %} {{ answer.generated_at|date:'d M Y H:i:s' }}{% translate ". Facts and check text come from software rules. AI only ranks the checks; its ordering can be imperfect." %}</p>{% if answer.truncated %}<p>{% translate "Response reached its length limit and may be incomplete." %}</p>{% endif %}<div style="white-space:pre-wrap;line-height:1.8;overflow-wrap:anywhere">{{ answer.text }}</div><details><summary>{% translate "All verified checks" %}</summary><ul>{% for check in answer.checks %}<li>{{ check.text }}</li>{% endfor %}</ul></details></section>{% endif %}{% if facts %}<section class="panel" style="padding:24px;margin-top:24px"><h2>{% translate "Source figures behind this briefing" %}</h2><p>{% translate "Sales are for the selected day. Balances are through the day using current active records. Shortages may already be deducted from salary; older debt is an estimate, not contractual overdue debt. These are recorded balances, not live bank confirmation." %}</p><div class="scroll"><table class="report-table"><tr><th>{% translate "Station" %}</th><th>{% translate "Day sales + other income" %}</th><th>{% translate "Petrol / diesel" %}</th><th>{% translate "Cash / bank" %}</th><th>{% translate "Pending digital" %}</th><th>{% translate "Debtors / suppliers" %}</th><th>{% translate "Shortage balance" %}</th><th>{% translate "Day" %}</th></tr>{% for f in facts %}<tr><td>{{ f.station }}</td><td>Rs {{ f.figures.net_sales|floatformat:2 }}</td><td>{{ f.figures.petrol_litres|floatformat:3 }} / {{ f.figures.diesel_litres|floatformat:3 }} L</td><td>Rs {{ f.figures.cash|floatformat:2 }} / {{ f.figures.bank|floatformat:2 }}</td><td>Rs {{ f.figures.pending_digital|floatformat:2 }} · {{ f.pending_digital_count }} {% translate "items" %}</td><td>Rs {{ f.figures.debtor_balance|floatformat:2 }} / {{ f.figures.supplier_balance|floatformat:2 }}</td><td>Rs {{ f.figures.shortage_balance|floatformat:2 }}</td><td>{{ f.shifts }}{% translate "/2 shifts ·" %} {{ f.readings }}{% translate "/16 readings ·" %} {{ f.close_status }}</td></tr>{% endfor %}</table></div></section>{% endif %}<script>document.getElementById('ai-briefing-form').addEventListener('submit',function(){document.getElementById('ai-wait').hidden=false;document.getElementById('ai-generate').disabled=true;});</script>{% endblock %}
+{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
+<style>#ai-wait[hidden]{display:none}</style>
+
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "LOCAL AI · OWNER ONLY" %}</p>
+    <h1>{% translate "Your daily briefing." %}</h1>
+    <p class="subheading">{% translate "Review verified daily facts and let local AI prioritise the checks." %}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;align-items:center;">
+    <a class="button button-secondary" href="{% url 'owner_dashboard' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="layout-dashboard" style="width:15px;height:15px;"></i>
+      {% translate "Both stations dashboard" %}
+    </a>
+  </div>
+</div>
+
+<!-- AI Model Controls Panel -->
+<section class="panel" style="padding:22px;margin-bottom:28px;">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+    <i data-lucide="bot" style="width:18px;height:18px;color:var(--primary);"></i>
+    <strong style="color:var(--text-main);font-size:0.95rem;">{% translate "Local Private Intelligence Engine" %}</strong>
+  </div>
+  <p style="margin:0 0 16px;color:var(--text-muted);font-size:0.875rem;line-height:1.6;">
+    {% translate "Local model:" %} <strong style="color:var(--primary);">{{ model }}</strong>{% translate ". Cloud features are disabled. Only verified check descriptions and selected summary amounts are supplied; customer names, employee details, notes, passwords and files are excluded. The model has no tools and cannot change business records." %}
+  </p>
+
+  <form method="post" class="control-form" id="ai-briefing-form">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div style="margin-top:16px;">
+      <button class="button" id="ai-generate" style="display:inline-flex;align-items:center;gap:6px;">
+        <i data-lucide="sparkles" style="width:15px;height:15px;"></i>
+        {% translate "Generate local briefing" %}
+      </button>
+      <p id="ai-wait" role="status" hidden style="margin-top:10px;font-size:0.85rem;color:var(--primary);font-weight:600;">
+        ⏳ {% translate "Generating on this PC… this can take up to 50 seconds. Your records remain available in another tab." %}
+      </p>
+    </div>
+  </form>
+</section>
+
+{% if answer %}
+<section class="panel" style="padding:22px;margin-bottom:28px;border-left:4px solid var(--primary);">
+  <p class="eyebrow" style="margin:0;">{% translate "LOCAL AI PRIORITIES · VERIFIED FACTS ·" %} {{ answer.model }}</p>
+  <h2 style="margin:4px 0;">{% translate "Briefing for" %} {{ as_of|date:'d M Y' }}</h2>
+  <p class="muted" style="margin:0 0 16px;font-size:0.8rem;">
+    {% translate "Generated" %} {{ answer.generated_at|date:'d M Y H:i:s' }}{% translate ". Facts and check text come from software rules. AI only ranks the checks; its ordering can be imperfect." %}
+  </p>
+
+  {% if answer.truncated %}
+  <div class="error-banner" role="alert" style="margin-bottom:14px;padding:8px 12px;font-size:0.85rem;background:rgba(245, 158, 11, 0.1);color:var(--warning);border:1px solid var(--warning);border-radius:6px;">
+    {% translate "Response reached its length limit and may be incomplete." %}
+  </div>
+  {% endif %}
+
+  <div style="white-space:pre-wrap;line-height:1.8;overflow-wrap:anywhere;font-size:0.95rem;color:var(--text-main);background:var(--subtle);padding:18px;border-radius:8px;margin-bottom:16px;">
+    {{ answer.text }}
+  </div>
+
+  <details style="margin-top:12px;">
+    <summary style="cursor:pointer;font-weight:600;font-size:0.85rem;color:var(--primary);">
+      {% translate "All verified checks" %} ({{ answer.checks|length }})
+    </summary>
+    <ul style="margin:10px 0 0;padding-left:20px;font-size:0.85rem;color:var(--text-muted);line-height:1.6;">
+      {% for check in answer.checks %}
+      <li style="margin-bottom:4px;">{{ check.text }}</li>
+      {% endfor %}
+    </ul>
+  </details>
+</section>
+{% endif %}
+
+{% if facts %}
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Source figures behind this briefing" %}</h2>
+      <p class="muted">
+        {% translate "Sales are for the selected day. Balances are through the day using current active records. Shortages may already be deducted from salary; older debt is an estimate, not contractual overdue debt. These are recorded balances, not live bank confirmation." %}
+      </p>
+    </div>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Station" %}</th>
+          <th style="text-align:right;">{% translate "Day sales + other income" %}</th>
+          <th>{% translate "Petrol / diesel" %}</th>
+          <th>{% translate "Cash / bank" %}</th>
+          <th>{% translate "Pending digital" %}</th>
+          <th>{% translate "Debtors / suppliers" %}</th>
+          <th style="text-align:right;">{% translate "Shortage balance" %}</th>
+          <th>{% translate "Day" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in facts %}
+        <tr>
+          <td><strong style="color:var(--text-main);">{{ f.station }}</strong></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--primary);">
+            Rs {{ f.figures.net_sales|floatformat:2 }}
+          </td>
+          <td>{{ f.figures.petrol_litres|floatformat:3 }} / {{ f.figures.diesel_litres|floatformat:3 }} L</td>
+          <td>Rs {{ f.figures.cash|floatformat:2 }} / {{ f.figures.bank|floatformat:2 }}</td>
+          <td>Rs {{ f.figures.pending_digital|floatformat:2 }} · <small>{{ f.pending_digital_count }} {% translate "items" %}</small></td>
+          <td>Rs {{ f.figures.debtor_balance|floatformat:2 }} / {{ f.figures.supplier_balance|floatformat:2 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--danger);font-weight:600;">Rs {{ f.figures.shortage_balance|floatformat:2 }}</td>
+          <td>
+            <span class="status-tag info" style="font-size:0.75rem;">{{ f.close_status }}</span>
+            <small style="display:block;color:var(--text-muted);margin-top:2px;">{{ f.shifts }}{% translate "/2 shifts ·" %} {{ f.readings }}{% translate "/16 readings" %}</small>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<script>
+document.getElementById('ai-briefing-form').addEventListener('submit', function() {
+  document.getElementById('ai-wait').hidden = false;
+  document.getElementById('ai-generate').disabled = true;
+});
+</script>
+{% endblock %}

@@ -23,7 +23,8 @@ class NozzleAdmin(admin.ModelAdmin):
         return super().has_delete_permission(request, obj) and (obj is None or (not obj.reading_set.exists() and not obj.dutyassignment_set.exists()))
 
 class LedgerAdmin(admin.ModelAdmin):
-    # Read-only ledger: adding/deleting isolated records would break shift continuity.
+    # Read-only ledger in raw Django admin: adding/deleting isolated records breaks shift continuity.
+    # Audited corrections and deletions are performed through the In-App Admin Console (/admin-console/).
     def has_add_permission(self, request):
         return False
     def has_change_permission(self, request, obj=None):

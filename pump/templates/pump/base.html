@@ -1,24 +1,899 @@
 {% load i18n interface %}{% load static %}<!doctype html>
-{% get_current_language as interface_language %}<html lang="{{ interface_language }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#122c36"><title>{{ software_name }} | {{ station_name }}</title><link rel="stylesheet" href="{% static 'pump/app.css' %}"><link rel="stylesheet" href="{% static 'pump/ui.css' %}?v=10"><link rel="stylesheet" href="{% static 'pump/switcher.css' %}?v=1"><script src="{% static 'pump/entry.js' %}" defer></script><script src="{% static 'pump/handover.js' %}?v=operations2" defer></script><script src="{% static 'pump/ledger.js' %}" defer></script><script src="{% static 'pump/ui.js' %}?v=3" defer></script><script src="{% static 'pump/dashboard.js' %}?v=1" defer></script><link rel="stylesheet" href="{% static 'pump/language.css' %}"></head>
-<body class="{% if not user.is_authenticated %}signed-out{% elif page_name == 'Choose organisation' %}organisation-page{% elif page_name == 'Owner dashboard' %}owner-page{% endif %}"><a class="skip-link" href="#main">{% translate "Skip to content" %}</a>
-{% if not user.is_authenticated %}<div class="public-language">{% include 'pump/language_selector.html' %}</div>{% endif %}{% if user.is_authenticated and page_name != 'Choose organisation' %}
-<button class="nav-backdrop" aria-label="Close navigation" hidden></button>
-<aside class="sidebar" id="station-navigation" aria-label="Main navigation">
-<a class="brand" href="{% url 'entry' %}"><span class="brand-mark" aria-hidden="true">{% translate "P" %}<span>•</span></span><span class="brand-name">Pandey<small>PETROL PUMP</small></span></a>
-<div class="outlet-card">{% include 'pump/station_logo.html' with code=station_code %}<div><small>{% translate "YOUR ORGANISATION" %}</small><strong>{{ station_name }}</strong><a class="switch-link" href="http://127.0.0.1:8000/organisations/">{% translate "Switch organisation ↗" %}</a></div></div>
-<nav>{% if user.is_superuser %}<a class="nav-link" href="{% url 'ai_briefing' %}">{% translate "Local AI briefing" %}</a><a class="nav-link" href="{% url 'owner_dashboard' %}">{% translate "Both stations · Owner dashboard" %}</a>{% endif %}<a class="nav-link" href="{% url 'shortage_recoveries' %}">{% translate "Shortage recovery" %}</a><p class="nav-caption">{% translate "DAILY WORK" %}</p><a class="nav-link" href="{% url 'staff_advances' %}"><span>₹</span> {% translate "Staff advances" %}</a><a class="nav-link" href="{% url 'bulk_sales' %}"><span>▤</span> {% translate "Bulk allocations" %}</a><a class="nav-link" href="{% url 'daily_workbench' %}"><span>◫</span> {% translate "Daily workbench" %}</a>{% if user.is_staff %}<a class="nav-link" href="{% url 'operations_home' %}"><span>◉</span> {% translate "Operations ledger" %}</a><a class="nav-link" href="{% url 'duty_add' %}"><span>＋</span> {% translate "Open duty" %}</a>{% endif %}<a class="nav-link{% if page_name == 'Shift workspace' %} active{% endif %}" href="{% url 'shift_workspace' %}"><span aria-hidden="true">◫</span> {% translate "Shift workspace" %}</a>
-<a class="nav-link" href="{% url 'entry' %}#overview" data-section="overview"><span aria-hidden="true">▦</span> {% translate "Overview" %}</a>
-<a class="nav-link" href="{% url 'entry' %}#shift-entry" data-section="shift-entry"><span aria-hidden="true">＋</span> {% translate "Shift entry" %} <b>8</b></a>
-<a class="nav-link" href="{% url 'day_close' %}"><span aria-hidden="true">✓</span> {% translate "Approve daily close" %}</a>
-<a class="nav-link{% if page_name == 'Daily closing' %} active{% endif %}" href="{% url 'daily_closing' %}"><span aria-hidden="true">▤</span> {% translate "Daily closing report" %}</a>
-<a class="nav-link{% if page_name == 'Tank stock' %} active{% endif %}" href="{% url 'tank_stock' %}"><span aria-hidden="true">▱</span> {% translate "Tank stock" %}</a><a class="nav-link" href="{% url 'quality_register' %}"><span aria-hidden="true">◈</span> {% translate "Density & water checks" %}</a>
-<a class="nav-link{% if page_name == 'Lube sales' %} active{% endif %}" href="{% url 'lubes' %}"><span aria-hidden="true">◈</span> {% translate "Lube products & sales" %}</a>
-<p class="nav-caption">{% translate "ACCOUNTS" %}</p><a class="nav-link" href="{% url 'money_book' %}"><span aria-hidden="true">₹</span> {% translate "Cash & bank book" %}</a><a class="nav-link" href="{% url 'payment_imports' %}"><span aria-hidden="true">⇄</span> {% translate "Payment report imports" %}</a>{% if user.is_staff %}<a class="nav-link{% if page_name == 'Supplier accounts' or page_name == 'Supplier account' %} active{% endif %}" href="{% url 'suppliers' %}"><span>▧</span> {% translate "Supplier accounts" %}</a>{% endif %}
-<a class="nav-link{% if page_name == 'Salesperson handover' %} active{% endif %}" href="{% url 'handovers' %}"><span aria-hidden="true">⇄</span> {% translate "Cash handovers" %}</a>
-<a class="nav-link{% if page_name == 'Expenses' %} active{% endif %}" href="{% url 'expenses' %}"><span aria-hidden="true">−</span> {% translate "Expenses" %}</a>
-<a class="nav-link{% if page_name == 'Debtor accounts' %} active{% endif %}" href="{% url 'debtors' %}"><span aria-hidden="true">♙</span> {% translate "Debtor accounts" %}</a><a class="nav-link" href="{% url 'debtor_ageing' %}"><span aria-hidden="true">◷</span> {% translate "Debtor ageing" %}</a>
-<a class="nav-link{% if page_name == 'Manager profiles' or page_name == 'Manager profile' %} active{% endif %}" href="{% url 'managers' %}"><span aria-hidden="true">♙</span> {% translate "Manager profiles" %}</a>
-{% if user.is_staff %}<a class="nav-link{% if page_name == 'Salaries' %} active{% endif %}" href="{% url 'salaries' %}"><span aria-hidden="true">₹</span> {% translate "Salaries & shortages" %}</a>{% if user.is_superuser %}<a class="nav-link" href="{% url 'backups' %}"><span aria-hidden="true">▣</span> {% translate "Backups & recovery" %}</a><a class="nav-link" href="{% url 'staff_access' %}"><span aria-hidden="true">♙</span> {% translate "Staff permissions" %}</a><a class="nav-link" href="{% url 'setup_readiness' %}"><span aria-hidden="true">✓</span> {% translate "Setup readiness" %}</a>{% endif %}<p class="nav-caption">{% translate "STATION SETUP" %}</p>
-<a class="nav-link" href="{% url 'admin:pump_salesperson_changelist' %}"><span aria-hidden="true">♙</span> {% translate "Salespeople" %}</a><a class="nav-link" href="{% url 'admin:pump_tank_changelist' %}"><span aria-hidden="true">▱</span> {% translate "Tanks" %}</a><a class="nav-link" href="{% url 'admin:pump_nozzle_changelist' %}"><span aria-hidden="true">⛽</span> {% translate "Nozzles" %}</a><a class="nav-link" href="{% url 'admin:index' %}"><span aria-hidden="true">⚙</span> {% translate "Administration" %}</a>{% endif %}
-</nav><div class="sidebar-bottom"><div class="local-note"><i class="dot"></i> {% translate "Local workspace" %}<small>{% translate "Records for this organisation only." %}</small></div><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout">{% translate "Log out" %} <span aria-hidden="true">↗</span></button></form></div></aside>{% endif %}
-<div class="workspace">{% if user.is_authenticated %}<header class="topbar">{% if page_name == 'Owner dashboard' %}<a class="portal-brand" href="{% url 'owner_dashboard' %}"><span>P.</span><span>Pandey<small>{% translate 'Both pumps · Owner dashboard' %}</small></span></a>{% elif page_name == 'Choose organisation' %}<a class="portal-brand" href="http://127.0.0.1:8000/organisations/">{% translate "P" %}<span>Pandey Petrol Pump</span></a>{% else %}<div class="topbar-location"><button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="station-navigation" aria-expanded="false">☰</button><div class="topbar-page">{% include 'pump/organisation_switcher.html' %}<strong>{{ page_name|default:'Station overview' }}</strong></div></div>{% endif %}<div class="profile"><span class="session-status"><i class="dot"></i> {% translate "Local workspace" %}</span><span class="avatar" aria-hidden="true">{{ user.username|first|upper }}</span><span>{{ user.username }}{% if user.is_superuser %}<small class="role-badge">{% translate "Superadmin" %}</small>{% endif %}</span>{% if page_name == 'Choose organisation' or page_name == 'Owner dashboard' %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="button button-secondary">{% translate "Log out" %}</button></form>{% endif %}</div></header>{% endif %}<main id="main">{% for message in messages %}<div class="flash" role="status">{{ message }}</div>{% endfor %}{% block content %}{% endblock %}<footer><span>{{ software_name }}{% if page_name != 'Choose organisation' %} · {{ station_name }}{% endif %}</span><span>{% translate "Local prototype · No HPCL integration · Not production ready" %}</span></footer></main></div></body></html>
+{% get_current_language as interface_language %}<html lang="{{ interface_language }}" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06101F">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="{{ software_name|default:'Pandey Petrol Pump' }}">
+  <link rel="manifest" href="{% static 'pump/manifest.json' %}">
+  <link rel="icon" type="image/svg+xml" href="{% static 'pump/branding/favicon.svg' %}">
+  <link rel="apple-touch-icon" href="{% static 'pump/branding/pdx-app-icon.svg' %}">
+  <title>{{ software_name|default:'Pandey Petrol Pump' }} | {{ station_name }}</title>
+  
+  <!-- Inter, Orbitron & Rajdhani Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Orbitron:wght@700;800;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Legacy & Utility Styles (Preserved for compatibility) -->
+  <link rel="stylesheet" href="{% static 'pump/app.css' %}">
+  <link rel="stylesheet" href="{% static 'pump/ui.css' %}?v=11">
+  <link rel="stylesheet" href="{% static 'pump/switcher.css' %}?v=2">
+  <link rel="stylesheet" href="{% static 'pump/language.css' %}">
+  
+  <!-- Enterprise SaaS Premium Design System -->
+  <link rel="stylesheet" href="{% static 'pump/premium.css' %}?v=11">
+  
+  <!-- Application & UX Scripts -->
+  <script src="{% static 'pump/entry.js' %}" defer></script>
+  <script src="{% static 'pump/handover.js' %}?v=operations3" defer></script>
+  <script src="{% static 'pump/ledger.js' %}" defer></script>
+  <script src="{% static 'pump/ui.js' %}?v=4" defer></script>
+  <script src="{% static 'pump/dashboard.js' %}?v=2" defer></script>
+  <script src="{% static 'pump/premium.js' %}?v=8" defer></script>
+</head>
+<body class="{% if not user.is_authenticated or page_name == 'Login' or request.resolver_match.url_name == 'login' %}signed-out{% elif page_name == 'Choose organisation' %}organisation-page{% elif page_name == 'Owner dashboard' %}owner-page{% endif %} dark" data-theme="dark">
+  <a class="skip-link" href="#main">{% translate "Skip to content" %}</a>
+  
+  {% if not user.is_authenticated and request.resolver_match.url_name != 'login' %}
+    <div class="public-language">{% include 'pump/language_selector.html' %}</div>
+  {% endif %}
+
+  {% if user.is_authenticated and page_name != 'Choose organisation' and page_name != 'Login' and request.resolver_match.url_name != 'login' %}
+    <button class="nav-backdrop" id="nav-backdrop" aria-label="Close navigation" hidden></button>
+    <aside class="sidebar" id="station-navigation" aria-label="Main navigation">
+      
+      <!-- Top Brand Header -->
+      <div class="sidebar-brand-header">
+        <a class="sidebar-brand" href="{% url 'entry' %}">
+          <span class="sidebar-logo-icon">
+            <svg width="34" height="28" viewBox="0 0 160 115" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M 35 60 L 55 20 C 78 18 95 28 90 50 C 87 68 70 72 52 72" stroke="#2563FF" stroke-width="14" stroke-linecap="round" />
+              <path d="M 75 25 C 105 22 130 38 126 62 C 122 84 100 90 70 90" stroke="#06D6FF" stroke-width="12" stroke-linecap="round" />
+              <path d="M 115 88 L 150 32" stroke="#00E5FF" stroke-width="12" stroke-linecap="round" />
+              <circle cx="56" cy="48" r="6" fill="#F59E0B" />
+            </svg>
+          </span>
+          <div class="sidebar-brand-text">
+            <span class="brand-title">Pandey <span class="brand-title-accent" style="color:#06D6FF;">Petrol Pump</span></span>
+            <span class="brand-subtitle">{{ station_name|default:'Hamara Pump Narai' }}</span>
+          </div>
+        </a>
+        <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Close navigation" style="display:none;">
+          <i data-lucide="x" style="width:18px;height:18px"></i>
+        </button>
+      </div>
+
+      <!-- Navigation Menu Items -->
+      <nav class="sidebar-nav">
+        <!-- 1. Dashboard -->
+        <a class="sidebar-link {% if page_name == 'Station overview' or not page_name %}active{% endif %}" href="{% url 'entry' %}">
+          <i data-lucide="layout-dashboard"></i>
+          <span>{% translate "Dashboard" %}</span>
+        </a>
+
+        {% if user.is_superuser %}
+        <!-- Admin Master Console (Admin / Superadmin only) -->
+        <a class="sidebar-link {% if page_name == 'Admin Control Console' %}active{% endif %}" href="{% url 'admin_console' %}" style="border-left:3px solid #F59E0B;">
+          <i data-lucide="shield-alert" style="color:#F59E0B;"></i>
+          <span style="color:#F59E0B;font-weight:600;">{% translate "Admin Console" %}</span>
+          <span class="badge" style="background:rgba(245,158,11,0.2);color:#F59E0B;font-size:0.68rem;padding:2px 6px;border-radius:4px;margin-left:auto;font-weight:700;">ADMIN</span>
+        </a>
+        {% endif %}
+
+        <!-- 2. Shift Management (Organized in Chronological Forecourt Sequence) -->
+        <div class="sidebar-dropdown-group {% if page_name in 'Shift Operations Hub,Shift workspace,Daily workbench,Nozzle Entry,Open duty,Cash handovers,Salesperson handover,Shift reconciliation,Approve daily close,Day close,Operations ledger,Bulk sales' %}is-open{% endif %}">
+          <button type="button" class="sidebar-link has-chevron" onclick="toggleSidebarGroup(this)">
+            <i data-lucide="calendar"></i>
+            <span style="font-weight:600;">{% translate "Shift Management" %}</span>
+            <i data-lucide="chevron-down" class="sidebar-chevron"></i>
+          </button>
+          <div class="sidebar-submenu">
+            <!-- Master Command Hub -->
+            <a class="sidebar-sublink {% if page_name == 'Shift Operations Hub' or page_name == 'Shift workspace' %}active{% endif %}" href="{% url 'shift_workspace' %}" style="color:#00C8FF !important;font-weight:700;">
+              <span class="sublink-dot" style="background:#00C8FF;"></span>
+              <span>{% translate "🎛️ Shift Operations Hub" %}</span>
+            </a>
+
+            <!-- Step 1: Nozzle Meter Readings -->
+            <a class="sidebar-sublink" href="{% url 'entry' %}#shift-entry">
+              <span class="sublink-dot"></span>
+              <span>{% translate "1. Nozzle Meter Readings" %}</span>
+            </a>
+
+            <!-- Step 2: Forecourt Duty & Staff Assignment -->
+            {% if user.is_staff or user.is_superuser %}
+            <a class="sidebar-sublink {% if page_name == 'Open duty' %}active{% endif %}" href="{% url 'duty_add' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "2. Forecourt Duty & Staff" %}</span>
+            </a>
+            {% endif %}
+
+            <!-- Step 3: Salesperson Handovers -->
+            <a class="sidebar-sublink {% if page_name == 'Salesperson handover' or page_name == 'Cash handovers' %}active{% endif %}" href="{% url 'handovers' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "3. Salesperson Handovers" %}</span>
+            </a>
+
+            <!-- Step 4: Shift Reconciliation & Financial Audit -->
+            {% if latest_shift_id %}
+            <a class="sidebar-sublink {% if page_name == 'Shift reconciliation' %}active{% endif %}" href="{% url 'shift_reconcile' latest_shift_id %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "4. Shift Reconciliation & Audit" %}</span>
+            </a>
+            {% endif %}
+
+            <!-- Step 5: Daily Workbench (Consolidated Shifts) -->
+            <a class="sidebar-sublink {% if page_name == 'Daily workbench' %}active{% endif %}" href="{% url 'daily_workbench' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "5. Daily Workbench (Shift 1 & 2)" %}</span>
+            </a>
+
+            <!-- Step 6: Approve Day Close -->
+            {% if user.is_superuser %}
+            <a class="sidebar-sublink {% if page_name == 'Approve daily close' or page_name == 'Day close' %}active{% endif %}" href="{% url 'day_close' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "6. Approve Day Close" %}</span>
+            </a>
+            {% endif %}
+
+            <!-- Additional Shift Utilities -->
+            {% if user.is_staff or user.is_superuser %}
+            <div style="border-top:1px solid rgba(255,255,255,0.06);margin:6px 0 4px;padding-top:4px;">
+              <a class="sidebar-sublink {% if page_name == 'Bulk sales' %}active{% endif %}" href="{% url 'bulk_sales' %}">
+                <span class="sublink-dot"></span>
+                <span style="font-size:0.8rem;color:var(--text-muted);">{% translate "Bulk Fuel Allocations" %}</span>
+              </a>
+              <a class="sidebar-sublink {% if page_name == 'Operations ledger' %}active{% endif %}" href="{% url 'operations_home' %}">
+                <span class="sublink-dot"></span>
+                <span style="font-size:0.8rem;color:var(--text-muted);">{% translate "Operations Ledger" %}</span>
+              </a>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 4. Sales & Collections -->
+        <div class="sidebar-dropdown-group {% if page_name in 'Salesperson handover,Cash handovers,Money book,Cash & bank book,Payment imports,Payment report imports,Salaries,Staff advances,Shortage recovery' %}is-open{% endif %}">
+          <button type="button" class="sidebar-link has-chevron" onclick="toggleSidebarGroup(this)">
+            <i data-lucide="wallet"></i>
+            <span>{% translate "Sales & Collections" %}</span>
+            <i data-lucide="chevron-down" class="sidebar-chevron"></i>
+          </button>
+          <div class="sidebar-submenu">
+            <a class="sidebar-sublink {% if page_name == 'Salesperson handover' or page_name == 'Cash handovers' %}active{% endif %}" href="{% url 'handovers' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Cash Handovers" %}</span>
+            </a>
+            <a class="sidebar-sublink {% if page_name == 'Money book' or page_name == 'Cash & bank book' %}active{% endif %}" href="{% url 'money_book' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Cash & Bank Book" %}</span>
+            </a>
+            <a class="sidebar-sublink {% if page_name == 'Payment imports' or page_name == 'Payment report imports' %}active{% endif %}" href="{% url 'payment_imports' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Payment Imports (UPI/Card)" %}</span>
+            </a>
+            {% if user.is_staff or user.is_superuser %}
+              <a class="sidebar-sublink {% if page_name == 'Salaries' %}active{% endif %}" href="{% url 'salaries' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Staff Salaries" %}</span>
+              </a>
+              <a class="sidebar-sublink {% if page_name == 'Staff advances' %}active{% endif %}" href="{% url 'staff_advances' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Staff Advances" %}</span>
+              </a>
+              <a class="sidebar-sublink {% if page_name == 'Shortage recovery' %}active{% endif %}" href="{% url 'shortage_recoveries' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Shortage Recoveries" %}</span>
+              </a>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 5. Tank Stock -->
+        <div class="sidebar-dropdown-group {% if page_name in 'Tank stock,Quality register,Density & water checks,Supplier accounts,Supplier account' %}is-open{% endif %}">
+          <button type="button" class="sidebar-link has-chevron" onclick="toggleSidebarGroup(this)">
+            <i data-lucide="database"></i>
+            <span>{% translate "Tank Stock" %}</span>
+            <i data-lucide="chevron-down" class="sidebar-chevron"></i>
+          </button>
+          <div class="sidebar-submenu">
+            <a class="sidebar-sublink {% if page_name == 'Tank stock' %}active{% endif %}" href="{% url 'tank_stock' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Tank Stock & Dips" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="{% url 'report_tank_loss_gain' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Loss / Gain Register" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="javascript:void(0)" onclick="openPriceUpdateModal()">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Update Fuel Rates" %}</span>
+            </a>
+            <a class="sidebar-sublink {% if page_name == 'Quality register' or page_name == 'Density & water checks' %}active{% endif %}" href="{% url 'quality_register' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Density & Water Checks" %}</span>
+            </a>
+            {% if user.is_staff or user.is_superuser %}
+              <a class="sidebar-sublink {% if page_name == 'Supplier accounts' or page_name == 'Supplier account' %}active{% endif %}" href="{% url 'suppliers' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Supplier Accounts & Fuel" %}</span>
+              </a>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 6. Debtors / Credit Sales -->
+        <div class="sidebar-dropdown-group {% if page_name in 'Debtor accounts,Debtor account,Debtor ageing,Customer credit slip' %}is-open{% endif %}">
+          <button type="button" class="sidebar-link has-chevron" onclick="toggleSidebarGroup(this)">
+            <i data-lucide="users"></i>
+            <span>{% translate "Debtors / Credit Sales" %}</span>
+            <i data-lucide="chevron-down" class="sidebar-chevron"></i>
+          </button>
+          <div class="sidebar-submenu">
+            <a class="sidebar-sublink {% if page_name == 'Debtor accounts' %}active{% endif %}" href="{% url 'debtors' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Debtor Accounts List" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="{% url 'debtor_add' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "+ Add New Debtor" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="{% url 'credit_sale_add' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "+ Record Credit Slip" %}</span>
+            </a>
+            <a class="sidebar-sublink {% if page_name == 'Debtor ageing' %}active{% endif %}" href="{% url 'debtor_ageing' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Debtor Ageing Analysis" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="{% url 'report_customer_statement' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Fleet Invoice Statement" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="{% url 'report_credit_customers' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Credit Customer Master Report" %}</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 7. Expenses -->
+        <div class="sidebar-dropdown-group {% if page_name in 'Expenses,Record expense' %}is-open{% endif %}">
+          <button type="button" class="sidebar-link has-chevron" onclick="toggleSidebarGroup(this)">
+            <i data-lucide="receipt"></i>
+            <span>{% translate "Expenses" %}</span>
+            <i data-lucide="chevron-down" class="sidebar-chevron"></i>
+          </button>
+          <div class="sidebar-submenu">
+            <a class="sidebar-sublink {% if page_name == 'Expenses' %}active{% endif %}" href="{% url 'expenses' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "All Expense Vouchers" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="{% url 'expense_add' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "+ Record Expense" %}</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 8. Reports & Analytics -->
+        <div class="sidebar-dropdown-group {% if page_name in 'Daily closing,Daily closing report,Sales summary report,Customer monthly fleet statement,Tank stock loss gain register,Station profit and loss report,Credit customer summary report,Digital Twin,Local AI briefing,Setup readiness' %}is-open{% endif %}">
+          <button type="button" class="sidebar-link has-chevron" onclick="toggleSidebarGroup(this)">
+            <i data-lucide="bar-chart-2"></i>
+            <span>{% translate "Reports & Analytics" %}</span>
+            <i data-lucide="chevron-down" class="sidebar-chevron"></i>
+          </button>
+          <div class="sidebar-submenu">
+            <a class="sidebar-sublink {% if page_name == 'Sales summary report' %}active{% endif %}" href="{% url 'report_sales_summary' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Monthly Sales Summary" %}</span>
+            </a>
+            <a class="sidebar-sublink {% if page_name == 'Customer monthly fleet statement' %}active{% endif %}" href="{% url 'report_customer_statement' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Fleet Customer Statement" %}</span>
+            </a>
+            <a class="sidebar-sublink {% if page_name == 'Tank stock loss gain register' %}active{% endif %}" href="{% url 'report_tank_loss_gain' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Tank Stock Loss / Gain" %}</span>
+            </a>
+            <a class="sidebar-sublink {% if page_name == 'Station profit and loss report' %}active{% endif %}" href="{% url 'report_profit_loss' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Dealership Profit & Loss" %}</span>
+            </a>
+            <a class="sidebar-sublink {% if page_name == 'Credit customer summary report' %}active{% endif %}" href="{% url 'report_credit_customers' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Credit Customers Master" %}</span>
+            </a>
+            <a class="sidebar-sublink {% if page_name == 'Daily closing' or page_name == 'Daily closing report' %}active{% endif %}" href="{% url 'daily_closing' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Daily Closing Report" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="{% url 'print_daily_sheet' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Print Daily Sheet" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="{% url 'print_daily_pdf' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Export Daily PDF" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="{% url 'print_daily_xlsx' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Export Daily Excel (.xlsx)" %}</span>
+            </a>
+            <a class="sidebar-sublink {% if page_name == 'Digital Twin' %}active{% endif %}" href="{% url 'digital_twin' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Digital Forecourt Twin" %}</span>
+            </a>
+            {% if user.is_superuser %}
+              <a class="sidebar-sublink {% if page_name == 'Local AI briefing' %}active{% endif %}" href="{% url 'ai_briefing' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Local AI Briefing" %}</span>
+              </a>
+              <a class="sidebar-sublink {% if page_name == 'Setup readiness' %}active{% endif %}" href="{% url 'setup_readiness' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Setup Readiness Audit" %}</span>
+              </a>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 9. Master Data & Staff Users -->
+        <div class="sidebar-dropdown-group {% if page_name in 'Staff permissions,Staff Access & Organisation Assignment,Manager profiles,Manager profile,Lube products & sales,Lube sales,Supplier accounts' %}is-open{% endif %}">
+          <button type="button" class="sidebar-link has-chevron" onclick="toggleSidebarGroup(this)">
+            <i data-lucide="box"></i>
+            <span>{% translate "Master Data" %}</span>
+            <i data-lucide="chevron-down" class="sidebar-chevron"></i>
+          </button>
+          <div class="sidebar-submenu">
+            {% if user.is_superuser %}
+              <a class="sidebar-sublink highlight-user-link {% if page_name == 'Staff permissions' %}active{% endif %}" href="{% url 'staff_access' %}" style="color:#00C8FF !important;font-weight:700;">
+                <span class="sublink-dot" style="background:#00C8FF"></span>
+                <span>{% translate "👤 Add / Manage Users" %}</span>
+              </a>
+            {% endif %}
+            <a class="sidebar-sublink {% if page_name == 'Manager profiles' or page_name == 'Manager profile' %}active{% endif %}" href="{% url 'managers' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Manager Profiles" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="{% url 'manager_add' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "+ Add Manager" %}</span>
+            </a>
+            <a class="sidebar-sublink {% if page_name == 'Lube products & sales' or page_name == 'Lube sales' %}active{% endif %}" href="{% url 'lubes' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Lube Products & Sales" %}</span>
+            </a>
+            {% if user.is_staff or user.is_superuser %}
+              <a class="sidebar-sublink" href="{% url 'admin:pump_salesperson_changelist' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Salespeople (Forecourt)" %}</span>
+              </a>
+              <a class="sidebar-sublink" href="{% url 'admin:pump_tank_changelist' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Tanks & Calibration" %}</span>
+              </a>
+              <a class="sidebar-sublink" href="{% url 'admin:pump_nozzle_changelist' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Nozzles & DU Mapping" %}</span>
+              </a>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 10. Settings & Security -->
+        <div class="sidebar-dropdown-group {% if page_name in 'Owner dashboard,Backups & recovery,Backups,Two-factor authentication,Change password' %}is-open{% endif %}">
+          <button type="button" class="sidebar-link has-chevron" onclick="toggleSidebarGroup(this)">
+            <i data-lucide="settings"></i>
+            <span>{% translate "Settings" %}</span>
+            <i data-lucide="chevron-down" class="sidebar-chevron"></i>
+          </button>
+          <div class="sidebar-submenu">
+            {% if user.is_superuser %}
+              <a class="sidebar-sublink {% if page_name == 'Owner dashboard' %}active{% endif %}" href="{% url 'owner_dashboard' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Both Stations · Owner View" %}</span>
+              </a>
+              <a class="sidebar-sublink" href="{% url 'organisations' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Switch Organisation" %}</span>
+              </a>
+              <a class="sidebar-sublink {% if page_name == 'Backups & recovery' or page_name == 'Backups' %}active{% endif %}" href="{% url 'backups' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Backups & Recovery" %}</span>
+              </a>
+              <a class="sidebar-sublink" href="{% url 'staff_access' %}" style="color:#00C8FF !important;font-weight:700;">
+                <span class="sublink-dot" style="background:#00C8FF"></span>
+                <span>{% translate "User Permissions / Add User" %}</span>
+              </a>
+            {% endif %}
+            <a class="sidebar-sublink" href="{% url 'two_factor_setup' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Two-Factor Security (2FA)" %}</span>
+            </a>
+            <a class="sidebar-sublink" href="{% url 'change_password' %}">
+              <span class="sublink-dot"></span>
+              <span>{% translate "Change Password" %}</span>
+            </a>
+            {% if user.is_superuser %}
+              <a class="sidebar-sublink {% if page_name == 'Admin Control Console' %}active{% endif %}" href="{% url 'admin_console' %}" style="color:#F59E0B !important;font-weight:700;">
+                <span class="sublink-dot" style="background:#F59E0B"></span>
+                <span>{% translate "🛡️ Station Admin Console" %}</span>
+              </a>
+              <a class="sidebar-sublink" href="{% url 'admin:index' %}">
+                <span class="sublink-dot"></span>
+                <span>{% translate "Django Administration" %}</span>
+              </a>
+            {% endif %}
+          </div>
+        </div>
+      </nav>
+
+      <!-- Night Canopy Ambient Forecourt Visual at Sidebar Bottom -->
+      <div class="sidebar-bottom-illustration" aria-hidden="true">
+        <svg viewBox="0 0 240 140" fill="none" xmlns="http://www.w3.org/2000/svg" class="sidebar-art-svg">
+          <defs>
+            <linearGradient id="sbGlow" x1="120" y1="140" x2="120" y2="40" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#00C8FF" stop-opacity="0.4"/>
+              <stop offset="60%" stop-color="#087BFF" stop-opacity="0.15"/>
+              <stop offset="100%" stop-color="#071426" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="sbCanopy" x1="10" y1="35" x2="230" y2="55" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#0D2D5E"/>
+              <stop offset="50%" stop-color="#087BFF"/>
+              <stop offset="100%" stop-color="#0D2D5E"/>
+            </linearGradient>
+            <linearGradient id="sbBeam" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.25"/>
+              <stop offset="100%" stop-color="#FEF08A" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="120" cy="120" rx="110" ry="35" fill="url(#sbGlow)"/>
+          <rect x="0" y="118" width="240" height="22" fill="#050D18"/>
+          <line x1="0" y1="118" x2="240" y2="118" stroke="#1E2D4A" stroke-width="1"/>
+          <!-- Curb Island -->
+          <rect x="25" y="112" width="190" height="7" rx="3" fill="#10243B" stroke="#00C8FF" stroke-width="0.8"/>
+          <!-- Pillars -->
+          <rect x="48" y="52" width="7" height="60" rx="1.5" fill="#E2E8F0"/>
+          <rect x="100" y="52" width="7" height="60" rx="1.5" fill="#E2E8F0"/>
+          <rect x="150" y="52" width="7" height="60" rx="1.5" fill="#E2E8F0"/>
+          <rect x="200" y="52" width="7" height="60" rx="1.5" fill="#E2E8F0"/>
+          <!-- Dispensers -->
+          <rect x="62" y="84" width="28" height="28" rx="3" fill="#0C1A2B" stroke="#00C8FF" stroke-width="1"/>
+          <rect x="66" y="88" width="20" height="9" rx="1" fill="#050D18"/>
+          <circle cx="70" cy="102" r="3" fill="#00D47A"/>
+          <circle cx="82" cy="102" r="3" fill="#087BFF"/>
+          <rect x="166" y="84" width="28" height="28" rx="3" fill="#0C1A2B" stroke="#00C8FF" stroke-width="1"/>
+          <rect x="170" y="88" width="20" height="9" rx="1" fill="#050D18"/>
+          <circle cx="174" cy="102" r="3" fill="#00D47A"/>
+          <circle cx="186" cy="102" r="3" fill="#087BFF"/>
+          <!-- Beams -->
+          <polygon points="51,52 38,112 72,112" fill="url(#sbBeam)"/>
+          <polygon points="103,52 90,112 124,112" fill="url(#sbBeam)"/>
+          <polygon points="153,52 140,112 174,112" fill="url(#sbBeam)"/>
+          <!-- Canopy -->
+          <polygon points="10,32 230,32 225,52 15,52" fill="url(#sbCanopy)"/>
+          <line x1="12" y1="36" x2="228" y2="36" stroke="#FFFFFF" stroke-width="1.5" stroke-opacity="0.9"/>
+          <!-- Spotlights -->
+          <circle cx="51" cy="53" r="3" fill="#FEF08A"/>
+          <circle cx="103" cy="53" r="3" fill="#FEF08A"/>
+          <circle cx="153" cy="53" r="3" fill="#FEF08A"/>
+          <circle cx="203" cy="53" r="3" fill="#FEF08A"/>
+        </svg>
+      </div>
+
+    </aside>
+  {% endif %}
+
+  <div class="workspace">
+    {% if user.is_authenticated and page_name != 'Login' and request.resolver_match.url_name != 'login' %}
+      <header class="topbar portal-topbar">
+        <div class="topbar-left">
+          <!-- Hamburger Menu Toggle Button -->
+          <button class="menu-toggle" id="menu-toggle-btn" type="button" aria-label="Open navigation" aria-controls="station-navigation" aria-expanded="false" title="Toggle Navigation">
+            <i data-lucide="menu" style="width:20px;height:20px"></i>
+          </button>
+
+          <!-- Mobile Brand Title (Visible only on phones) -->
+          <div class="mobile-brand-title">
+            <span style="font-weight:800; letter-spacing:0.5px; color:#FFF;">Pandey <span style="color:#06D6FF;">Petrol Pump</span></span>
+          </div>
+
+          <!-- Search Bar with Ctrl + K indicator (Desktop) -->
+          <div class="topbar-search-wrap">
+            <i data-lucide="search" class="search-icon" style="width:16px;height:16px"></i>
+            <input type="text" placeholder="Search transactions, customers, reports..." class="topbar-search-input" aria-label="Search">
+            <span class="kbd-badge">Ctrl + K</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <!-- Station & Shift Context Group (Becomes full-width sub-row on phones) -->
+          <div class="topbar-context-group">
+            <!-- Station Selector Pill -->
+            <div class="station-selector-pill">
+              <i data-lucide="fuel" style="width:14px;height:14px;color:#A9BACD"></i>
+              {% include 'pump/organisation_switcher.html' %}
+            </div>
+
+            <!-- Active Shift Pill -->
+            <div class="active-shift-pill">
+              <span class="shift-live-dot"></span>
+              <strong>{% translate "Shift" %} {{ next_number|default:'1' }} <span class="shift-active-tag">({% translate "Active" %})</span></strong>
+              <span class="shift-hours">06:00 AM - 02:00 PM</span>
+            </div>
+
+            <!-- Daily Fuel Rate Live Pill & Quick Update Button -->
+            <button type="button" class="fuel-rate-pill-btn" onclick="openPriceUpdateModal()" title="{% translate 'Live Daily Fuel Rates · Click to update' %}">
+              <span class="rate-indicator-dot">●</span>
+              <span class="rate-chip ms">MS: ₹{{ live_petrol_price|floatformat:2 }}</span>
+              <span class="rate-sep">|</span>
+              <span class="rate-chip hsd">HSD: ₹{{ live_diesel_price|floatformat:2 }}</span>
+              <i data-lucide="edit-3" style="width:11px;height:11px;margin-left:3px;opacity:0.75;"></i>
+            </button>
+          </div>
+
+          <!-- Actions Group (Utility controls: Bell, Theme, Avatar) -->
+          <div class="topbar-actions-group">
+            <!-- Date Pill -->
+            <div class="topbar-date-pill">
+              <i data-lucide="calendar" style="width:14px;height:14px;color:#A9BACD"></i>
+              <span>{{ summary_date|date:'D, d M Y'|default:'Sat, 14 Nov 2026' }}</span>
+            </div>
+
+            <!-- Notification Bell & Dropdown Popover -->
+            <div class="notif-menu-container">
+              <div class="notif-bell-pill" id="notif-bell-trigger" title="{% translate 'Notifications & Operational Alerts' %}" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false">
+                <i data-lucide="bell" style="width:16px;height:16px"></i>
+                <span class="notif-badge" id="notif-badge-count">3</span>
+              </div>
+
+              <!-- Notifications Dropdown Popover -->
+              <div class="notif-dropdown" id="notif-dropdown">
+                <div class="notif-dropdown-header">
+                  <div class="notif-header-title">
+                    <i data-lucide="bell-ring" style="width:15px;height:15px;color:#00C8FF;"></i>
+                    <span>{% translate "Notifications & Alerts" %}</span>
+                    <span class="notif-header-count">3 new</span>
+                  </div>
+                  <button type="button" class="notif-clear-btn" onclick="markAllNotificationsRead(event)">
+                    {% translate "Mark all read" %}
+                  </button>
+                </div>
+
+                <div class="notif-list">
+                  <!-- 1. Pending Nozzle Entry -->
+                  <a href="{% url 'entry' %}#shift-entry" class="notif-item unread notif-type-entry">
+                    <div class="notif-icon-wrap icon-blue">
+                      <i data-lucide="fuel" style="width:15px;height:15px;"></i>
+                    </div>
+                    <div class="notif-content">
+                      <div class="notif-title-row">
+                        <strong class="notif-title">{% translate "Nozzle Meter Entry Pending" %}</strong>
+                        <span class="notif-time">{% translate "Active Shift" %}</span>
+                      </div>
+                      <p class="notif-desc">{% translate "8 nozzle closing readings ready for verification and salesperson dues settlement." %}</p>
+                      <span class="notif-action-tag">{% translate "Enter Readings →" %}</span>
+                    </div>
+                  </a>
+
+                  <!-- 2. Shift Reconciliation Due -->
+                  <a href="{% url 'day_close' %}" class="notif-item unread notif-type-shift">
+                    <div class="notif-icon-wrap icon-emerald">
+                      <i data-lucide="calendar-check" style="width:15px;height:15px;"></i>
+                    </div>
+                    <div class="notif-content">
+                      <div class="notif-title-row">
+                        <strong class="notif-title">{% translate "Shift Closing Due (Shift 2)" %}</strong>
+                        <span class="notif-time">{% translate "Today" %}</span>
+                      </div>
+                      <p class="notif-desc">{% translate "Shift 2 reconciliation pending completion before daily business day close." %}</p>
+                      <span class="notif-action-tag">{% translate "Close Shift →" %}</span>
+                    </div>
+                  </a>
+
+                  <!-- 3. Stock & Tank Discrepancies / Low Stock -->
+                  <a href="{% url 'tank_stock' %}" class="notif-item unread notif-type-alert">
+                    <div class="notif-icon-wrap icon-amber">
+                      <i data-lucide="alert-triangle" style="width:15px;height:15px;"></i>
+                    </div>
+                    <div class="notif-content">
+                      <div class="notif-title-row">
+                        <strong class="notif-title">{% translate "Tank Stock & Refill Alert" %}</strong>
+                        <span class="notif-time">{% translate "Warning" %}</span>
+                      </div>
+                      <p class="notif-desc">{% translate "HSD (Diesel) tank is at 27% (below 30% reserve). Physical dip verification advised." %}</p>
+                      <span class="notif-action-tag">{% translate "Inspect Tanks →" %}</span>
+                    </div>
+                  </a>
+                </div>
+
+                <div class="notif-dropdown-footer">
+                  <a href="{% url 'daily_workbench' %}" class="notif-footer-link">
+                    <i data-lucide="clipboard-list" style="width:13px;height:13px;"></i>
+                    <span>{% translate "Open Operations Workbench" %}</span>
+                    <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <!-- Theme Toggle Button -->
+            <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" title="{% translate 'Toggle Theme' %}" aria-label="{% translate 'Toggle theme' %}">
+              <i data-lucide="sun" class="theme-icon-sun" style="width:16px;height:16px"></i>
+            </button>
+
+            <!-- User Profile Dropdown Pill -->
+            <div class="profile-menu-container">
+              <div class="profile-pill" id="profile-menu-trigger" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false">
+                <span class="profile-avatar" aria-hidden="true">PJ</span>
+                <div class="profile-info">
+                  <span class="profile-name">Pandey Ji</span>
+                  <span class="profile-role">{% if user.is_superuser %}{% translate "Owner" %}{% elif user.is_staff %}{% translate "Manager" %}{% else %}{% translate "Staff" %}{% endif %}</span>
+                </div>
+              </div>
+
+              <!-- Profile Dropdown Content -->
+            <div class="profile-dropdown" id="profile-dropdown">
+              <div class="profile-dropdown-header">
+                <div class="profile-dropdown-user">{{ user.get_full_name|default:user.username }}</div>
+                <div class="profile-dropdown-role">
+                  {% if user.is_superuser %}{% translate "Superadmin (Owner)" %}{% elif user.is_staff %}{% translate "Manager" %}{% else %}{% translate "Staff" %}{% endif %}
+                </div>
+                <div class="profile-dropdown-station">
+                  {{ station_name }} ({{ station_code|default:'station1' }})
+                </div>
+              </div>
+              
+              <a class="profile-dropdown-item" href="{% url 'change_password' %}">
+                <i data-lucide="key" style="width:15px;height:15px"></i>
+                <span>{% translate "Change Password" %}</span>
+              </a>
+
+              <a class="profile-dropdown-item" href="{% url 'two_factor_setup' %}">
+                <i data-lucide="shield" style="width:15px;height:15px"></i>
+                <span>{% translate "Two-Factor Security" %}</span>
+              </a>
+
+              {% if user.is_superuser %}
+                <a class="profile-dropdown-item" href="{% url 'staff_access' %}" style="color:#00C8FF !important;font-weight:600;">
+                  <i data-lucide="user-plus" style="width:15px;height:15px;color:#00C8FF;"></i>
+                  <span>{% translate "+ Add / Manage Users" %}</span>
+                </a>
+                <a class="profile-dropdown-item" href="{% url 'backups' %}">
+                  <i data-lucide="hard-drive" style="width:15px;height:15px"></i>
+                  <span>{% translate "Backups & Recovery" %}</span>
+                </a>
+                <a class="profile-dropdown-item" href="{% url 'organisations' %}">
+                  <i data-lucide="repeat" style="width:15px;height:15px"></i>
+                  <span>{% translate "Switch Organisation" %}</span>
+                </a>
+                <a class="profile-dropdown-item" href="{% url 'admin:index' %}">
+                  <i data-lucide="settings" style="width:15px;height:15px"></i>
+                  <span>{% translate "Django Administration" %}</span>
+                </a>
+              {% endif %}
+
+              <div class="profile-dropdown-divider"></div>
+
+              <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="profile-dropdown-item logout">
+                  <i data-lucide="log-out" style="width:15px;height:15px"></i>
+                  <span>{% translate "Log out" %}</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </header>
+    {% endif %}
+
+    <main id="main">
+      {% for message in messages %}
+        <div class="flash" role="status">{{ message }}</div>
+      {% endfor %}
+      
+      {% block content %}{% endblock %}
+
+      <footer>
+        <span>{{ software_name }}{% if page_name != 'Choose organisation' %} · {{ station_name }}{% endif %}</span>
+        <span>{% translate "HPCL Petrol Pump Management System · Production Release" %} {{ release_version }}</span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Web Access & Network Connectivity Modal -->
+  <dialog id="web-access-modal" class="web-modal" style="border:1px solid #cbd5e1;border-radius:14px;padding:0;max-width:560px;width:92%;box-shadow:0 24px 48px rgba(0,0,0,0.22);margin:auto">
+    <div style="background:#0f2933;color:#fff;padding:20px 24px;border-radius:13px 13px 0 0;display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="font-size:1.6rem">🌐</span>
+        <div>
+          <h3 style="margin:0;font-size:1.1rem;color:#fff;font-weight:700">{% translate "Web Access & Network Connectivity" %}</h3>
+          <p style="margin:2px 0 0;font-size:0.8rem;color:#94a3b8">{% translate "Connect mobile phones, tablets, or office PCs to this station" %}</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeWebAccessModal()" style="background:none;border:none;color:#94a3b8;font-size:1.6rem;cursor:pointer;line-height:1;padding:0 4px">&times;</button>
+    </div>
+    <div style="padding:22px 24px;background:#fff;border-radius:0 0 13px 13px">
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;gap:12px">
+        <span style="font-size:1.4rem">🟢</span>
+        <div>
+          <strong style="color:#166534;font-size:0.85rem">{% translate "Web Server Active & Listening on Port 8000" %}</strong>
+          <p style="margin:2px 0 0;color:#15803d;font-size:0.75rem">{% translate "Nginx Multi-Station Portal Gateway is running and accepting browser connections." %}</p>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:22px">
+        <!-- URL 1: Station Wi-Fi / Mobile Browser Access -->
+        <div style="border:1px solid #86efac;border-radius:9px;padding:14px;background:#f0fdf4">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:0.75rem;font-weight:700;color:#166534;text-transform:uppercase">📱 {% translate "Mobile / Tablet Wi-Fi Access (Recommended)" %}</span>
+            <button type="button" class="copy-url-btn" onclick="copyText('http://192.168.1.4:8000/', this)" style="padding:4px 10px;font-size:0.75rem;border-radius:5px;border:1px solid #86efac;background:#fff;cursor:pointer;color:#166534;font-weight:600">📋 {% translate "Copy URL" %}</button>
+          </div>
+          <div style="background:#fff;padding:8px 12px;border-radius:6px;border:1px solid #bbf7d0;margin-bottom:6px">
+            <code style="font-size:1rem;color:#14532d;font-weight:700">http://192.168.1.4:8000/</code>
+          </div>
+          <p style="margin:0;font-size:0.75rem;color:#166534">
+            {% translate "Open Chrome, Safari, or Edge on any smartphone or tablet connected to the station Wi-Fi." %}
+          </p>
+        </div>
+
+        <!-- URL 2: Localhost Browser -->
+        <div style="border:1px solid #e2e8f0;border-radius:9px;padding:14px;background:#f8fafc">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:0.75rem;font-weight:700;color:#475569;text-transform:uppercase">🖥️ {% translate "Local Browser (This Computer)" %}</span>
+            <button type="button" class="copy-url-btn" onclick="copyText('http://127.0.0.1:8000/', this)" style="padding:4px 10px;font-size:0.75rem;border-radius:5px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;color:#475569;font-weight:600">📋 {% translate "Copy URL" %}</button>
+          </div>
+          <div style="background:#fff;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0">
+            <code style="font-size:0.95rem;color:#0f172a;font-weight:600">http://127.0.0.1:8000/</code>
+          </div>
+        </div>
+
+        <!-- URL 3: Station 2 direct access -->
+        <div style="border:1px solid #e2e8f0;border-radius:9px;padding:14px;background:#f8fafc">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:0.75rem;font-weight:700;color:#475569;text-transform:uppercase">⛽ {% translate "Station 2 (IOCL Shree Govind KSK)" %}</span>
+            <button type="button" class="copy-url-btn" onclick="copyText('http://192.168.1.4:8000/station2/', this)" style="padding:4px 10px;font-size:0.75rem;border-radius:5px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;color:#475569;font-weight:600">📋 {% translate "Copy URL" %}</button>
+          </div>
+          <div style="background:#fff;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0">
+            <code style="font-size:0.95rem;color:#0f172a;font-weight:600">http://192.168.1.4:8000/station2/</code>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end">
+        <button type="button" class="button" onclick="closeWebAccessModal()" style="min-height:38px;padding:8px 20px;font-size:0.9rem">
+          {% translate "Done" %}
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Option 1 & 2: Floating Persistent AI Command Dock -->
+  {% if user.is_authenticated and page_name != 'Choose organisation' %}
+    <div class="hud-ai-dock" id="hud-command-dock" role="toolbar" aria-label="{% translate 'AI Command Dock' %}">
+      <div class="hud-ai-dock-spark" title="{% translate 'AI Command Copilot' %}">
+        <i data-lucide="sparkles"></i>
+      </div>
+      <input type="text" class="hud-ai-dock-input" id="hud-dock-input" placeholder="{% translate 'Ask AI Command Copilot or type /...' %}" aria-label="{% translate 'AI Command Prompt' %}">
+      <div class="hud-ai-dock-chips">
+        <button type="button" class="hud-chip" data-action="anomaly-scan" title="{% translate 'Scan station ledger & reading anomalies' %}">
+          <i data-lucide="shield-alert" style="width:12px;height:12px;color:var(--hud-cyan)"></i>
+          <span>{% translate "Scan" %}</span>
+        </button>
+        <button type="button" class="hud-chip" data-action="overdue-shifts" title="{% translate 'Check shift closing grace periods' %}">
+          <i data-lucide="clock" style="width:12px;height:12px;color:var(--hud-gold)"></i>
+          <span>{% translate "Shifts" %}</span>
+        </button>
+        <button type="button" class="hud-chip" data-action="runout-forecast" title="{% translate 'Tank dip runout forecast' %}">
+          <i data-lucide="cylinder" style="width:12px;height:12px;color:var(--primary)"></i>
+          <span>{% translate "Tanks" %}</span>
+        </button>
+        <a href="{% url 'digital_twin' %}" class="hud-chip" style="text-decoration:none" title="{% translate 'Launch Physical Digital Twin 2D Canvas' %}">
+          <i data-lucide="radio" style="width:12px;height:12px;color:var(--hud-cyan)"></i>
+          <span>{% translate "Twin HUD" %}</span>
+        </a>
+      </div>
+      <span class="hud-ai-dock-kbd" title="{% translate 'Keyboard shortcut' %}">⌘K</span>
+      <button type="button" class="hud-ai-dock-send" id="hud-dock-send" aria-label="{% translate 'Execute prompt' %}">
+        <i data-lucide="arrow-right" style="width:14px;height:14px"></i>
+      </button>
+    </div>
+
+    <!-- AI Command HUD Flyout Modal -->
+    <div class="hud-ai-overlay" id="hud-ai-overlay" role="dialog" aria-modal="true" aria-labelledby="hud-modal-title">
+      <div class="hud-ai-modal">
+        <div class="hud-ai-header">
+          <h3 id="hud-modal-title">
+            <i data-lucide="sparkles" style="width:16px;height:16px;color:var(--hud-cyan)"></i>
+            <span id="hud-modal-query">{% translate "AI Command Diagnostics" %}</span>
+          </h3>
+          <button type="button" id="hud-modal-close" style="background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:0 4px">&times;</button>
+        </div>
+        <div class="hud-ai-body" id="hud-modal-body">
+          <!-- Dynamic Telemetry Content injected by premium.js -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Fuel Price Update Modal -->
+    <div id="price-update-modal" class="price-update-modal-backdrop" style="display:none;" onclick="if(event.target===this)closePriceUpdateModal()">
+      <div class="price-update-modal-card">
+        <div class="price-modal-header">
+          <div class="price-modal-title-wrap">
+            <div class="price-modal-icon-badge">
+              <i data-lucide="fuel" style="width:20px;height:20px;color:#087BFF;"></i>
+            </div>
+            <div>
+              <h3 class="price-modal-title">{% translate "Update Daily Fuel Rates" %}</h3>
+              <p class="price-modal-subtitle">{% translate "Entered prices continue automatically until updated." %}</p>
+            </div>
+          </div>
+          <button type="button" class="price-modal-close-btn" onclick="closePriceUpdateModal()">&times;</button>
+        </div>
+
+        <form method="post" action="{% url 'update_fuel_prices' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <div class="price-modal-body">
+            <div>
+              <label for="modal-effective-date" style="display:block;margin-bottom:6px;font-size:13px;font-weight:600;color:var(--text-heading);">
+                {% translate "Effective Business Date" %}
+              </label>
+              <input type="date" id="modal-effective-date" name="date" value="{% if next_date %}{{ next_date|date:'Y-m-d' }}{% elif summary_date %}{{ summary_date|date:'Y-m-d' }}{% else %}{{ today_date_str }}{% endif %}" required class="rate-num-input" style="padding-left:12px !important;">
+              <small style="display:block;margin-top:4px;color:var(--muted);font-size:11px;">
+                {% translate "Applies to this date and carries forward for all future shifts until changed." %}
+              </small>
+            </div>
+
+            <div class="rate-grid-2col">
+              <div class="rate-input-card petrol-accent">
+                <div class="rate-card-header">
+                  <span class="fuel-badge ms">MS</span>
+                  <strong>{% translate "Petrol (MS)" %}</strong>
+                </div>
+                <div class="currency-input-wrap">
+                  <span class="currency-prefix">₹</span>
+                  <input type="number" step="0.001" min="0.001" name="petrol_price" id="modal-petrol-price" value="{{ live_petrol_price|floatformat:3 }}" required placeholder="102.50" class="rate-num-input">
+                </div>
+                <div style="font-size:11px;color:var(--muted,#A9BACD);margin-top:6px;text-align:right;">₹ / Litre</div>
+              </div>
+
+              <div class="rate-input-card diesel-accent">
+                <div class="rate-card-header">
+                  <span class="fuel-badge hsd">HSD</span>
+                  <strong>{% translate "Diesel (HSD)" %}</strong>
+                </div>
+                <div class="currency-input-wrap">
+                  <span class="currency-prefix">₹</span>
+                  <input type="number" step="0.001" min="0.001" name="diesel_price" id="modal-diesel-price" value="{{ live_diesel_price|floatformat:3 }}" required placeholder="91.20" class="rate-num-input">
+                </div>
+                <div style="font-size:11px;color:var(--muted,#A9BACD);margin-top:6px;text-align:right;">₹ / Litre</div>
+              </div>
+            </div>
+
+            <div class="price-modal-callout">
+              <i data-lucide="info" style="width:16px;height:16px;flex-shrink:0;margin-top:2px;"></i>
+              <div>
+                <strong>{% translate "Auto Carry-Forward Enabled" %}</strong>: 
+                {% translate "Once saved, these rates pre-fill all upcoming shift entries and operational reconciliations across all dispensing units until a new price revision is entered." %}
+              </div>
+            </div>
+          </div>
+
+          <div class="price-modal-footer">
+            <button type="button" class="button button-secondary" onclick="closePriceUpdateModal()">{% translate "Cancel" %}</button>
+            <button type="submit" class="button button-primary">{% translate "Save & Apply Rates →" %}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+</body>
+</html>

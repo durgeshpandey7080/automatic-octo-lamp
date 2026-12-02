@@ -1,4 +1,118 @@
-{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}<div class="page-heading"><div><p class="eyebrow">{% translate "TANK OBSERVATIONS" %}</p><h1>{% translate "Density & water-check register" %}</h1><p class="muted">{% translate "Actual morning and after-delivery measurements. Measurement time and entry time are kept separately." %}</p></div><button class="button button-secondary" onclick="window.print()">{% translate "Print register" %}</button></div>
-<div class="setup-notice">{% translate "This register does not calculate temperature corrections, certify fuel quality or replace your oil-company instructions. Enter density at 15°C only from a verified table/instrument and record its reference. A water reading above zero is highlighted for investigation; follow your company's reporting and safety procedure. No equipment is controlled by this software." %}</div>
-{% if can_record_quality %}<section class="panel"><div class="panel-heading"><div><h2>{% translate "Record an actual observation" %}</h2><form class="control-form" method="post">{% csrf_token %}{{ form.as_p }}<button class="button" name="action" value="record">{% translate "Save observation" %}</button></form></div></div></section>{% endif %}
-<section class="panel"><div class="panel-heading"><h2>{% translate "Latest 100 observations" %}</h2></div><div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Date / tank" %}</th><th>{% translate "Kind / delivery" %}</th><th>{% translate "Measured" %}</th><th>{% translate "Density kg/m³" %}</th><th>{% translate "Temperature °C" %}</th><th>{% translate "Density at 15°C" %}</th><th>{% translate "Water mm" %}</th><th>{% translate "Record" %}</th></tr></thead><tbody>{% for row in observations %}<tr><td>{{ row.date }}<br>{{ row.tank }}</td><td>{{ row.get_kind_display }}<br>{{ row.delivery.number|default:'—' }}</td><td>{{ row.observed_at }}</td><td>{{ row.observed_density }}</td><td>{{ row.temperature_c }}</td><td>{{ row.density_15c|default_if_none:'Not supplied' }}<br>{{ row.correction_source }}</td><td{% if row.water_mm > 0 and not row.voided %} class="warning-text"{% endif %}>{{ row.water_mm }}</td><td>{% if row.voided %}{% translate "Reversed" %}{% else %}{% translate "Recorded" %}{% endif %}<br>{{ row.recorded_by }}<br>{{ row.created_at }}{% if user.is_superuser and not row.voided %}<details><summary>{% translate "Reverse" %}</summary><form class="control-form" method="post">{% csrf_token %}<input type="hidden" name="record_id" value="{{ row.pk }}"><input name="reason" minlength="10" maxlength="500" placeholder="Reason" required><button name="action" value="reverse" class="button button-secondary">{% translate "Reverse with reason" %}</button></form></details>{% endif %}</td></tr>{% empty %}<tr><td colspan="8">{% translate "No actual observations recorded yet." %}</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
+{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "TANK OBSERVATIONS" %}</p>
+    <h1>{% translate "Density & water-check register" %}</h1>
+    <p class="subheading">{% translate "Actual morning and after-delivery measurements. Measurement time and entry time are kept separately." %}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;align-items:center;">
+    <button class="button button-secondary" onclick="window.print()" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="printer" style="width:15px;height:15px;"></i>
+      {% translate "Print register" %}
+    </button>
+  </div>
+</div>
+
+<div class="explainer" style="margin-bottom:24px;border-left:4px solid var(--primary);background:var(--subtle);padding:14px 18px;border-radius:8px;font-size:0.875rem;line-height:1.6;">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+    <i data-lucide="shield-alert" style="width:16px;height:16px;color:var(--primary);"></i>
+    <strong style="color:var(--text-main);">{% translate "Quality Compliance Standard" %}</strong>
+  </div>
+  <p style="margin:0;color:var(--text-muted);">
+    {% translate "This register does not calculate temperature corrections, certify fuel quality or replace your oil-company instructions. Enter density at 15°C only from a verified table/instrument and record its reference. A water reading above zero is highlighted for investigation; follow your company's reporting and safety procedure. No equipment is controlled by this software." %}
+  </p>
+</div>
+
+{% if can_record_quality %}
+<section class="panel" style="margin-bottom:24px;">
+  <div class="panel-heading">
+    <h2>{% translate "Record an actual observation" %}</h2>
+  </div>
+  <form class="control-form" method="post" style="padding:0 20px 20px;">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div style="margin-top:16px;">
+      <button class="button" name="action" value="record" style="display:inline-flex;align-items:center;gap:6px;">
+        <i data-lucide="check-circle" style="width:15px;height:15px;"></i>
+        {% translate "Save observation" %}
+      </button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{% translate "Latest 100 observations" %}</h2>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Date / tank" %}</th>
+          <th>{% translate "Kind / delivery" %}</th>
+          <th>{% translate "Measured" %}</th>
+          <th style="text-align:right;">{% translate "Density kg/m³" %}</th>
+          <th style="text-align:right;">{% translate "Temperature °C" %}</th>
+          <th>{% translate "Density at 15°C" %}</th>
+          <th style="text-align:right;">{% translate "Water mm" %}</th>
+          <th>{% translate "Record" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in observations %}
+        <tr>
+          <td>
+            <strong>{{ row.date }}</strong>
+            <small style="display:block;color:var(--text-muted);">{{ row.tank }}</small>
+          </td>
+          <td>
+            <span class="status-tag info" style="font-size:0.75rem;">{{ row.get_kind_display }}</span>
+            <small style="display:block;color:var(--text-muted);margin-top:2px;">{{ row.delivery.number|default:'—' }}</small>
+          </td>
+          <td>{{ row.observed_at }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">{{ row.observed_density }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ row.temperature_c }}</td>
+          <td>
+            <strong style="color:var(--text-main);">{{ row.density_15c|default_if_none:'Not supplied' }}</strong>
+            <small style="display:block;color:var(--text-muted);">{{ row.correction_source }}</small>
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;{% if row.water_mm > 0 and not row.voided %}color:var(--danger);background:rgba(239, 68, 68, 0.08);{% endif %}">
+            {{ row.water_mm }}
+            {% if row.water_mm > 0 and not row.voided %}
+              <span class="status-tag danger" style="margin-left:4px;font-size:0.65rem;">WATER</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if row.voided %}
+              <span class="status-tag pending" style="font-size:0.75rem;">{% translate "Reversed" %}</span>
+            {% else %}
+              <span class="status-tag balanced" style="font-size:0.75rem;">{% translate "Recorded" %}</span>
+            {% endif %}
+            <small style="display:block;color:var(--text-muted);margin-top:2px;">{{ row.recorded_by }} · {{ row.created_at|date:'d M, H:i' }}</small>
+            
+            {% if user.is_superuser and not row.voided %}
+              <details style="margin-top:6px;">
+                <summary style="cursor:pointer;font-size:0.75rem;color:var(--danger);font-weight:600;">{% translate "Reverse" %}</summary>
+                <form class="control-form" method="post" style="margin-top:6px;display:flex;gap:4px;align-items:center;">
+                  {% csrf_token %}
+                  <input type="hidden" name="record_id" value="{{ row.pk }}">
+                  <input name="reason" minlength="10" maxlength="500" placeholder="{% translate "Reason" %}" required style="padding:2px 6px;font-size:0.75rem;height:24px;border:1px solid var(--border);border-radius:4px;">
+                  <button name="action" value="reverse" class="button button-secondary" style="padding:2px 8px;font-size:0.75rem;height:24px;">{% translate "Reverse with reason" %}</button>
+                </form>
+              </details>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">
+            {% translate "No actual observations recorded yet." %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

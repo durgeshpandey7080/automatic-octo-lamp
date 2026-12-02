@@ -1,5 +1,151 @@
 {% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
-<div class="page-heading"><div><p class="eyebrow">{% translate "CUSTOMER STATEMENT" %}</p><h1>{{ account.name }}</h1><p class="subheading">{{ account.phone|default:'No phone added' }} · {% if account.active %}{% translate "Active" %}{% else %}{% translate "Inactive — repayments still accepted" %}{% endif %}</p></div><div class="action-row"><a class="button button-secondary" href="{% url 'debtor_edit' account.pk %}">{% translate "Edit profile" %}</a><a class="button" href="{% url 'debtor_payment_add' account.pk %}">{% translate "Record repayment →" %}</a></div></div>
-<div class="next-shift"><span class="next-icon">₹</span><div><strong>{% translate "Outstanding balance: ₹" %} {{ balance|floatformat:2 }}</strong><p>{% translate "Opening balance + credit sales − repayments" %}</p>{% if account.address %}<p>{{ account.address }}</p>{% endif %}</div>{% if account.active %}<a class="button button-secondary" href="{% url 'credit_sale_add' %}?debtor={{ account.pk }}">{% translate "＋ Credit sale" %}</a>{% endif %}</div>
-<section class="panel"><div class="panel-heading"><div><h2>{% translate "Running account statement" %}</h2><p class="muted">{% translate "Entries are kept in business-date order. Saved transactions are read-only." %}</p></div></div>{% if entries %}<div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Date / type" %}</th><th>{% translate "Reference" %}</th><th>{% translate "Details" %}</th><th>{% translate "Added to debt" %}</th><th>{% translate "Repaid" %}</th><th>{% translate "Balance" %}</th></tr></thead><tbody>{% for entry in entries %}<tr><th>{{ entry.date|date:'d M Y' }}<small>{{ entry.get_kind_display }}</small></th><td>{{ entry.reference }}</td><td>{% if entry.kind == 'SALE' %}{{ entry.shift }}<small>{{ entry.salesperson }}</small>{% elif entry.kind == 'PAYMENT' %}{{ entry.get_payment_method_display }}<small>{% translate "Received by" %} <a href="{% url 'manager_detail' entry.received_by_id %}">{{ entry.received_by }}</a></small>{% else %}{% translate "Opening amount owed" %}{% endif %}{% if entry.notes %}<small>{{ entry.notes }}</small>{% endif %}</td><td>{% if entry.kind != 'PAYMENT' %}₹ {{ entry.amount|floatformat:2 }}{% else %}—{% endif %}</td><td>{% if entry.kind == 'PAYMENT' %}₹ {{ entry.amount|floatformat:2 }}{% else %}—{% endif %}</td><td><strong>₹ {{ entry.running_balance|floatformat:2 }}</strong></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><span class="empty-icon">▤</span><h3>{% translate "No transactions yet" %}</h3><p>{% translate "Record a credit fuel sale to add an amount owed by this customer." %}</p></div>{% endif %}</section><a href="{% url 'debtors' %}">{% translate "← All debtor accounts" %}</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "CUSTOMER STATEMENT" %}</p>
+    <h1>{{ account.name }}</h1>
+    <p class="subheading">
+      {{ account.phone|default:'No phone added' }} · 
+      {% if account.active %}
+        <span class="status-tag balanced">{% translate "Active" %}</span>
+      {% else %}
+        <span class="status-tag pending">{% translate "Inactive — repayments still accepted" %}</span>
+      {% endif %}
+    </p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <a class="button button-secondary" href="{% url 'debtor_edit' account.pk %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="edit-3" style="width:15px;height:15px;"></i>
+      {% translate "Edit profile" %}
+    </a>
+    {% if account.active %}
+    <a class="button button-secondary" href="{% url 'credit_sale_add' %}?debtor={{ account.pk }}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="receipt" style="width:15px;height:15px;"></i>
+      {% translate "＋ Credit sale" %}
+    </a>
+    {% endif %}
+    <a class="button" href="{% url 'debtor_payment_add' account.pk %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="arrow-down-left" style="width:15px;height:15px;"></i>
+      {% translate "Record repayment →" %}
+    </a>
+  </div>
+</div>
+
+<!-- Balance Overview Card -->
+<div class="metrics" style="grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));margin-bottom:24px;">
+  <article class="metric" style="border-left:4px solid var(--primary);">
+    <div class="metric-label">
+      {% translate "Outstanding balance" %}
+      <span class="metric-icon blue"><i data-lucide="indian-rupee" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value" style="color:var(--danger);font-variant-numeric:tabular-nums;">₹ {{ balance|floatformat:2 }}</p>
+    <p class="metric-foot">{% translate "Opening balance + credit sales − repayments" %}</p>
+  </article>
+
+  {% if account.address or account.notes %}
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Account Information" %}
+      <span class="metric-icon teal"><i data-lucide="map-pin" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p style="margin:4px 0 0;font-size:0.9rem;font-weight:500;color:var(--text-main);">{{ account.address|default:'No physical address provided' }}</p>
+    {% if account.notes %}<p class="metric-foot">{{ account.notes }}</p>{% endif %}
+  </article>
+  {% endif %}
+</div>
+
+<!-- Running Statement Panel -->
+<section class="panel">
+  <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+    <div>
+      <h2>{% translate "Running account statement" %}</h2>
+      <p class="muted">{% translate "Entries are kept in business-date order. Saved transactions are read-only." %}</p>
+    </div>
+    <button class="button button-secondary" onclick="window.print()" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="printer" style="width:15px;height:15px;"></i>
+      {% translate "Print statement" %}
+    </button>
+  </div>
+
+  {% if entries %}
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Date / type" %}</th>
+          <th>{% translate "Reference" %}</th>
+          <th>{% translate "Details" %}</th>
+          <th style="text-align:right;">{% translate "Added to debt" %}</th>
+          <th style="text-align:right;">{% translate "Repaid" %}</th>
+          <th style="text-align:right;">{% translate "Balance" %}</th>
+          {% if user.is_superuser %}<th style="text-align:center;">{% translate "Admin" %}</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr>
+          <th>
+            {{ entry.date|date:'d M Y' }}
+            <small style="display:block;color:var(--text-muted);font-weight: normal;">{{ entry.get_kind_display }}</small>
+          </th>
+          <td>
+            <code style="background:var(--subtle);padding:2px 6px;border-radius:4px;font-size:0.8rem;">{{ entry.reference }}</code>
+          </td>
+          <td>
+            {% if entry.kind == 'SALE' %}
+              {{ entry.shift }}
+              <small style="display:block;color:var(--text-muted);">{{ entry.salesperson }}</small>
+            {% elif entry.kind == 'PAYMENT' %}
+              {{ entry.get_payment_method_display }}
+              <small style="display:block;color:var(--text-muted);">
+                {% translate "Received by" %} 
+                <a href="{% url 'manager_detail' entry.received_by_id %}">{{ entry.received_by }}</a>
+              </small>
+            {% else %}
+              {% translate "Opening amount owed" %}
+            {% endif %}
+            {% if entry.notes %}
+              <small style="display:block;color:var(--text-muted);font-style:italic;">{{ entry.notes }}</small>
+            {% endif %}
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--danger);font-weight:600;">
+            {% if entry.kind != 'PAYMENT' %}₹ {{ entry.amount|floatformat:2 }}{% else %}—{% endif %}
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--success);font-weight:600;">
+            {% if entry.kind == 'PAYMENT' %}₹ {{ entry.amount|floatformat:2 }}{% else %}—{% endif %}
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;">
+            ₹ {{ entry.running_balance|floatformat:2 }}
+          </td>
+          {% if user.is_superuser %}
+          <td style="text-align:center;white-space:nowrap;">
+            <a href="{% url 'admin_debtor_transaction_edit' entry.pk %}" class="button button-secondary" style="padding:3px 7px;font-size:0.75rem;margin-right:2px;" title="{% translate 'Admin Edit' %}">✏️</a>
+            <a href="{% url 'admin_debtor_transaction_delete' entry.pk %}" class="button button-danger" style="padding:3px 7px;font-size:0.75rem;" title="{% translate 'Admin Delete' %}">🗑️</a>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-icon"><i data-lucide="receipt" style="width:36px;height:36px;"></i></span>
+    <h3>{% translate "No transactions yet" %}</h3>
+    <p>{% translate "Record a credit fuel sale to add an amount owed by this customer." %}</p>
+    {% if account.active %}
+    <a href="{% url 'credit_sale_add' %}?debtor={{ account.pk }}" class="button" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="receipt" style="width:15px;height:15px;"></i>
+      {% translate "＋ Credit sale" %}
+    </a>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<div style="margin-top:20px;">
+  <a href="{% url 'debtors' %}" class="button button-secondary" style="display:inline-flex;align-items:center;gap:6px;">
+    <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
+    {% translate "← All debtor accounts" %}
+  </a>
+</div>
 {% endblock %}

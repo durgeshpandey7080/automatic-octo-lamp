@@ -1,4 +1,78 @@
 {% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
-<div class="page-heading"><div><p class="eyebrow">{% translate "STATION TEAM" %}</p><h1>{% translate "Manager profiles" %}</h1><p class="subheading">{% translate "Know who received each salesperson's cash submission." %}</p></div>{% if perms.pump.add_managerprofile %}<a class="button" href="{% url 'manager_add' %}">{% translate "＋ Add manager" %}</a>{% endif %}</div>
-<section class="panel"><div class="panel-heading"><div><h2>{% translate "Cash recipients" %}</h2><p class="muted">{% translate "Totals include shift cash submissions and debtor cash repayments. Card, UPI and credit sales are excluded." %}</p></div></div>{% if profiles %}<div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Manager" %}</th><th>{% translate "Phone" %}</th><th>{% translate "Status" %}</th><th>{% translate "Receipts" %}</th><th>{% translate "Total cash submitted" %}</th></tr></thead><tbody>{% for profile in profiles %}<tr><th><a href="{% url 'manager_detail' profile.pk %}">{{ profile.name }} ↗</a></th><td>{{ profile.phone|default:'—' }}</td><td><span class="status-tag {% if profile.active %}balanced{% else %}pending{% endif %}">{% if profile.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}</span></td><td>{{ profile.receipt_count }}</td><td>₹ {{ profile.total_cash|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><span class="empty-icon">♙</span><h3>{% translate "Add your first manager" %}</h3><p>{% translate "Create a profile with the manager's real name, then select them when recording a cash handover." %}</p>{% if perms.pump.add_managerprofile %}<a href="{% url 'manager_add' %}">{% translate "Create manager profile →" %}</a>{% endif %}</div>{% endif %}</section>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "STATION TEAM" %}</p>
+    <h1>{% translate "Manager profiles" %}</h1>
+    <p class="subheading">{% translate "Know who received each salesperson's cash submission." %}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;align-items:center;">
+    {% if perms.pump.add_managerprofile %}
+    <a class="button" href="{% url 'manager_add' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="user-plus" style="width:15px;height:15px;"></i>
+      {% translate "＋ Add manager" %}
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Cash recipients" %}</h2>
+      <p class="muted">{% translate "Totals include shift cash submissions and debtor cash repayments. Card, UPI and credit sales are excluded." %}</p>
+    </div>
+  </div>
+
+  {% if profiles %}
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Manager" %}</th>
+          <th>{% translate "Phone" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th style="text-align:right;">{% translate "Receipts" %}</th>
+          <th style="text-align:right;">{% translate "Total cash submitted" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for profile in profiles %}
+        <tr>
+          <th>
+            <a href="{% url 'manager_detail' profile.pk %}" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--primary);">
+              {{ profile.name }}
+              <i data-lucide="arrow-up-right" style="width:13px;height:13px;"></i>
+            </a>
+          </th>
+          <td>{{ profile.phone|default:'—' }}</td>
+          <td>
+            <span class="status-tag {% if profile.active %}balanced{% else %}pending{% endif %}">
+              {% if profile.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}
+            </span>
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">
+            {{ profile.receipt_count }}
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--success);">
+            ₹ {{ profile.total_cash|floatformat:2 }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-icon"><i data-lucide="shield" style="width:36px;height:36px;"></i></span>
+    <h3>{% translate "Add your first manager" %}</h3>
+    <p>{% translate "Create a profile with the manager's real name, then select them when recording a cash handover." %}</p>
+    {% if perms.pump.add_managerprofile %}
+    <a href="{% url 'manager_add' %}" class="button" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="user-plus" style="width:15px;height:15px;"></i>
+      {% translate "Create manager profile →" %}
+    </a>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

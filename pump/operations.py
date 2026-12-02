@@ -24,7 +24,7 @@ def open_duty(data, rows, user):
     if not previous and data['number']!=1:raise ValidationError('Start with Shift 1.')
     if Duty.objects.filter(closed_shift=None,cancelled=False).exists():raise ValidationError('Close the existing open duty first.')
     nozzles=list(Nozzle.objects.select_for_update().order_by('number'))
-    if len(nozzles)!=8 or len(rows)!=8:raise ValidationError('Configure and assign all eight nozzles.')
+    if len(nozzles) not in (4, 8) or len(rows)!=len(nozzles):raise ValidationError(f'Configure and assign all {len(nozzles)} nozzles.')
     duty=Duty(**data,created_by=user);duty.full_clean();duty.save()
     for fuel,rate in [('PETROL',duty.petrol_price),('DIESEL',duty.diesel_price)]:
         if rate<=0:raise ValidationError('Enter positive daily fuel prices.')
@@ -94,7 +94,7 @@ def cash_adjustment(shift,person):
 def digital_totals(shift,person):
     entries=list(DigitalCollection.objects.filter(shift=shift,salesperson=person,voided=False))
     if not entries:return None
-    return {key:sum((e.amount for e in entries if e.method==method),Decimal('0')) for key,method in [('card','CARD'),('paytm_business','PAYTM'),('phonepe_business','PHONEPE')]}
+    return {key:sum((e.amount for e in entries if e.method==method),Decimal('0')) for key,method in [('card','CARD'),('paytm_business','PAYTM'),('phonepe_business','PHONEPE'),('drivetrack_plus','DRIVETRACK')]}
 
 @transaction.atomic
 def save_operation(kind,data,user):

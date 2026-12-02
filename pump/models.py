@@ -195,6 +195,7 @@ class Handover(models.Model):
     # Original unsplit UPI remains for historical receipts only.
     paytm_business = money()
     phonepe_business = money()
+    drivetrack_plus = money()
     credit_sales = money()
     expenses = money()
     notes = models.CharField(max_length=1000, blank=True)
@@ -206,10 +207,10 @@ class Handover(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['shift', 'salesperson'], name='one_handover_per_person_shift'),
             models.CheckConstraint(condition=models.Q(expected_sales__gte=0, cash_received__gte=0,
-                card__gte=0, upi__gte=0, paytm_business__gte=0, phonepe_business__gte=0,
+                card__gte=0, upi__gte=0, paytm_business__gte=0, phonepe_business__gte=0, drivetrack_plus__gte=0,
                 credit_sales__gte=0, expenses__gte=0), name='nonnegative_handover_amounts'),
             models.CheckConstraint(condition=models.Q(expected_sales__gte=Round(models.F('card') + models.F('upi') +
-                models.F('paytm_business') + models.F('phonepe_business') + models.F('credit_sales') +
+                models.F('paytm_business') + models.F('phonepe_business') + models.F('drivetrack_plus') + models.F('credit_sales') +
                 models.F('expenses'), precision=2)), name='handover_adjustments_within_sales'),
         ]
 
@@ -219,7 +220,7 @@ class Handover(models.Model):
 
     @property
     def expected_cash(self):
-        return self.expected_sales - self.card - self.total_upi - self.credit_sales - self.expenses + self.cash_adjustment
+        return self.expected_sales - self.card - self.drivetrack_plus - self.total_upi - self.credit_sales - self.expenses + self.cash_adjustment
 
     @property
     def variance(self):
@@ -240,16 +241,16 @@ class Handover(models.Model):
     @property
     def total_collections(self):
         # Credit sales and expenses are adjustments, not money received.
-        return self.cash_received + self.card + self.total_upi
+        return self.cash_received + self.card + self.total_upi + self.drivetrack_plus
 
     def clean(self):
         super().clean()
         amounts = [self.expected_sales, self.cash_received, self.card, self.upi,
-            self.paytm_business, self.phonepe_business, self.credit_sales, self.expenses]
+            self.paytm_business, self.phonepe_business, self.drivetrack_plus, self.credit_sales, self.expenses]
         if any(value is None or not value.is_finite() for value in amounts):
             raise ValidationError('Enter a valid amount in every collection field; use 0 where needed.')
         if self.expected_cash < 0:
-            raise ValidationError('Card + Paytm for Business + PhonePe Business + earlier UPI + credit sales + expenses cannot exceed recorded sales.')
+            raise ValidationError('Card + Drive Track Plus + Paytm for Business + PhonePe Business + earlier UPI + credit sales + expenses cannot exceed recorded sales.')
         if (self.credit_sales > 0 or self.expenses > 0 or self.variance != 0) and not self.notes.strip():
             raise ValidationError({'notes': 'Add credit/expense references and explain any shortage or excess.'})
 
@@ -282,7 +283,7 @@ def positive_money():
 class DebtorTransaction(models.Model):
     KINDS = [('OPENING', 'Opening balance'), ('SALE', 'Credit sale'), ('PAYMENT', 'Repayment')]
     METHODS = [('CASH', 'Cash'), ('CARD', 'Card'), ('PAYTM', 'Paytm for Business'),
-        ('PHONEPE', 'PhonePe Business'), ('BANK', 'Bank transfer')]
+        ('PHONEPE', 'PhonePe Business'), ('DRIVETRACK', 'Drive Track Plus'), ('BANK', 'Bank transfer')]
     debtor = models.ForeignKey(Debtor, on_delete=models.PROTECT, related_name='transactions')
     vehicle_number = models.CharField(max_length=30, blank=True)
     fuel_product = models.CharField(max_length=10, blank=True, choices=[('PETROL','Petrol'),('DIESEL','Diesel')])
@@ -294,7 +295,7 @@ class DebtorTransaction(models.Model):
     reference = models.CharField(max_length=100, unique=True)
     shift = models.ForeignKey(Shift, on_delete=models.PROTECT, null=True, blank=True)
     salesperson = models.ForeignKey(Salesperson, on_delete=models.PROTECT, null=True, blank=True)
-    payment_method = models.CharField(max_length=10, choices=METHODS, blank=True)
+    payment_method = models.CharField(max_length=12, choices=METHODS, blank=True)
     received_by = models.ForeignKey(ManagerProfile, on_delete=models.PROTECT, null=True, blank=True,
         related_name='debtor_receipts')
     notes = models.CharField(max_length=1000, blank=True)
@@ -309,7 +310,7 @@ class DebtorTransaction(models.Model):
                 models.Q(kind='SALE', shift__isnull=False, salesperson__isnull=False,
                     payment_method='', received_by__isnull=True) |
                 (models.Q(kind='PAYMENT', shift__isnull=True, salesperson__isnull=True,
-                    received_by__isnull=False) & models.Q(payment_method__in=['CASH', 'CARD', 'PAYTM', 'PHONEPE', 'BANK'])) |
+                    received_by__isnull=False) & models.Q(payment_method__in=['CASH', 'CARD', 'PAYTM', 'PHONEPE', 'DRIVETRACK', 'BANK'])) |
                 models.Q(kind='OPENING', shift__isnull=True, salesperson__isnull=True,
                     payment_method='', received_by__isnull=True)), name='valid_debtor_entry_type')]
 
@@ -331,10 +332,42 @@ class DebtorTransaction(models.Model):
 
 
 class Expense(models.Model):
-    SOURCES = [('SHIFT_CASH', 'Salesperson shift cash'), ('STATION_CASH', 'Station cash'),
-        ('BANK', 'Bank transfer'), ('PAYTM', 'Paytm for Business'), ('PHONEPE', 'PhonePe Business')]
-    CATEGORIES = [('MAINTENANCE', 'Maintenance'), ('UTILITIES', 'Utilities'), ('STAFF', 'Staff'),
-        ('SUPPLIES', 'Supplies'), ('TRANSPORT', 'Transport'), ('OTHER', 'Other')]
+    SOURCES = [
+        ('SHIFT_CASH', 'Salesperson shift cash'),
+        ('STATION_CASH', 'Station cash'),
+        ('BANK', 'Bank transfer'),
+        ('PAYTM', 'Paytm for Business'),
+        ('PHONEPE', 'PhonePe Business'),
+        ('DRIVETRACK', 'Drive Track Plus'),
+        ('UPI', 'UPI / QR'),
+        ('POS', 'POS / Card swipe'),
+        ('CHEQUE', 'Cheque payment'),
+    ]
+    CATEGORIES = [
+        ('SALARY', 'Salaries & Wages'),
+        ('ELECTRICITY', 'Electricity & Power'),
+        ('GENERATOR', 'Generator / Fuel'),
+        ('MAINTENANCE', 'Maintenance & Repairs'),
+        ('CLEANING', 'Cleaning & Sanitation'),
+        ('BANKING', 'Banking & POS Charges'),
+        ('SUPPLIES', 'Supplies & Stationery'),
+        ('TRANSPORT', 'Transport & Logistics'),
+        ('UTILITIES', 'Utilities'),
+        ('STAFF', 'Staff Welfare & Food'),
+        ('OTHER', 'Miscellaneous / Other'),
+    ]
+    PAYMENT_METHODS = [
+        ('CASH', 'Cash'),
+        ('BANK', 'Bank Transfer'),
+        ('UPI', 'UPI'),
+        ('POS', 'POS / Card'),
+        ('CHEQUE', 'Cheque'),
+    ]
+    STATUS_CHOICES = [
+        ('APPROVED', 'Approved'),
+        ('PENDING', 'Pending Approval'),
+        ('REJECTED', 'Rejected'),
+    ]
     date = models.DateField(default=timezone.localdate)
     category = models.CharField(max_length=20, choices=CATEGORIES)
     description = models.CharField(max_length=200)
@@ -342,6 +375,11 @@ class Expense(models.Model):
     voucher = models.CharField(max_length=100, unique=True)
     amount = positive_money()
     source = models.CharField(max_length=20, choices=SOURCES, default='SHIFT_CASH')
+    payment_method = models.CharField(max_length=20, choices=PAYMENT_METHODS, default='CASH')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='APPROVED')
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='approved_expenses')
+    approved_at = models.DateTimeField(null=True, blank=True)
+    notes = models.CharField(max_length=500, blank=True)
     shift = models.ForeignKey(Shift, on_delete=models.PROTECT, null=True, blank=True)
     salesperson = models.ForeignKey(Salesperson, on_delete=models.PROTECT, null=True, blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
@@ -349,11 +387,13 @@ class Expense(models.Model):
 
     class Meta:
         ordering = ['-date', '-created_at', '-pk']
-        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name='positive_expense_amount'),
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name='positive_expense_amount'),
             models.CheckConstraint(condition=(
                 models.Q(source='SHIFT_CASH', shift__isnull=False, salesperson__isnull=False) |
-                models.Q(source__in=['STATION_CASH', 'BANK', 'PAYTM', 'PHONEPE'],
-                    shift__isnull=True, salesperson__isnull=True)), name='expense_source_link')]
+                models.Q(source__in=['STATION_CASH', 'BANK', 'PAYTM', 'PHONEPE', 'DRIVETRACK', 'UPI', 'POS', 'CHEQUE'],
+                    shift__isnull=True, salesperson__isnull=True)), name='expense_source_link')
+        ]
 
     def clean(self):
         super().clean()
@@ -365,7 +405,22 @@ class Expense(models.Model):
             if self.date != self.shift.date:
                 raise ValidationError({'date': 'A shift-cash expense must use that shift\'s business date.'})
         elif self.shift_id or self.salesperson_id:
-            raise ValidationError('For station cash, bank, Paytm or PhonePe expenses, leave shift and salesperson blank.')
+            raise ValidationError('For non-shift expenses (station cash, bank, Paytm, PhonePe, Drive Track Plus, UPI, POS or Cheque), leave shift and salesperson blank.')
+        if not self.payment_method:
+            if self.source in ['SHIFT_CASH', 'STATION_CASH']:
+                self.payment_method = 'CASH'
+            elif self.source == 'BANK':
+                self.payment_method = 'BANK'
+            elif self.source in ['PAYTM', 'PHONEPE', 'UPI']:
+                self.payment_method = 'UPI'
+            elif self.source == 'DRIVETRACK':
+                self.payment_method = 'DRIVETRACK'
+            elif self.source == 'POS':
+                self.payment_method = 'POS'
+            elif self.source == 'CHEQUE':
+                self.payment_method = 'CHEQUE'
+        if self.status == 'APPROVED' and not self.approved_at:
+            self.approved_at = timezone.now()
 
     def __str__(self):
         return f'{self.date} / {self.voucher} / Rs {self.amount}'
@@ -470,14 +525,17 @@ class FuelDelivery(models.Model):
     tank = models.ForeignKey(Tank, on_delete=models.PROTECT, related_name='deliveries')
     date = models.DateField()
     litres = models.DecimalField(max_digits=16, decimal_places=3, validators=[MinValueValidator(Decimal('0.001'))])
-    invoice = models.CharField(max_length=100, unique=True)
+    invoice = models.CharField(max_length=100)
     supplier = models.CharField(max_length=100)
     notes = models.CharField(max_length=500, blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering = ['-date', '-pk']
-        constraints = [models.CheckConstraint(condition=models.Q(litres__gt=0), name='positive_fuel_delivery')]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(litres__gt=0), name='positive_fuel_delivery'),
+            models.UniqueConstraint(fields=['tank', 'invoice'], name='unique_tank_fuel_delivery_invoice')
+        ]
 
 class TankDip(models.Model):
     tank = models.ForeignKey(Tank, on_delete=models.PROTECT, related_name='dips')
@@ -493,6 +551,61 @@ class TankDip(models.Model):
     @property
     def variance(self):
         return self.physical_litres - self.expected_litres
+
+
+class FuelStockAdjustment(models.Model):
+    KINDS = [
+        ('GAIN', 'Gain / Excess found'),
+        ('LOSS', 'Loss / Leakage'),
+        ('EVAPORATION', 'Evaporation loss'),
+        ('CALIBRATION', 'Meter calibration / Test run'),
+        ('TRANSFER', 'Tank transfer'),
+        ('OTHER', 'Other authorized adjustment'),
+    ]
+    DIRECTIONS = [
+        ('IN', 'Stock In (+)'),
+        ('OUT', 'Stock Out (-)'),
+    ]
+    number = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    tank = models.ForeignKey(Tank, on_delete=models.PROTECT, related_name='stock_adjustments')
+    date = models.DateField(default=timezone.localdate)
+    kind = models.CharField(max_length=20, choices=KINDS, default='LOSS')
+    direction = models.CharField(max_length=5, choices=DIRECTIONS, default='OUT')
+    litres = models.DecimalField(max_digits=12, decimal_places=3, validators=[MinValueValidator(Decimal('0.001'))])
+    reason = models.CharField(max_length=500)
+    reference = models.CharField(max_length=100, unique=True)
+    authorized_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='authorized_fuel_adjustments')
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='recorded_fuel_adjustments')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date', '-created_at', '-pk']
+        constraints = [
+            models.CheckConstraint(condition=models.Q(litres__gt=0), name='positive_fuel_stock_adjustment'),
+        ]
+
+    @property
+    def signed_litres(self):
+        return self.litres if self.direction == 'IN' else -self.litres
+
+    def clean(self):
+        super().clean()
+        if self.date and self.date > timezone.localdate():
+            raise ValidationError({'date': 'Future stock adjustment dates are not allowed.'})
+        if self.tank_id:
+            opening = TankOpening.objects.filter(tank=self.tank).first()
+            if not opening:
+                raise ValidationError({'tank': 'Set this tank opening stock first.'})
+            if self.date < opening.date:
+                raise ValidationError({'date': 'Adjustment date cannot be before the tank opening date.'})
+            if self.litres and self.litres > self.tank.capacity_litres:
+                raise ValidationError({'litres': 'A single stock adjustment cannot exceed tank capacity.'})
+        if self.reason and len(self.reason.strip()) < 5:
+            raise ValidationError({'reason': 'Provide a detailed explanation for this stock adjustment (minimum 5 characters).'})
+
+    def __str__(self):
+        sign = '+' if self.direction == 'IN' else '-'
+        return f'{self.date} / {self.tank.name} / {self.get_kind_display()} ({sign}{self.litres} L)'
 
 
 class AuditEvent(models.Model):
@@ -557,7 +670,7 @@ class DigitalCollection(models.Model):
     number = models.CharField(max_length=100,unique=True,null=True,blank=True)
     shift = models.ForeignKey(Shift,on_delete=models.PROTECT)
     salesperson = models.ForeignKey(Salesperson,on_delete=models.PROTECT)
-    method = models.CharField(max_length=10,choices=[('CARD','Card / POS'),('PAYTM','Paytm for Business'),('PHONEPE','PhonePe Business')])
+    method = models.CharField(max_length=12,choices=[('CARD','Card / POS'),('PAYTM','Paytm for Business'),('PHONEPE','PhonePe Business'),('DRIVETRACK','Drive Track Plus')])
     amount = positive_money()
     reference = models.CharField(max_length=100,unique=True)
     terminal = models.CharField(max_length=100,blank=True,help_text='Merchant/terminal identifier; no credentials')
@@ -655,8 +768,10 @@ class FuelPurchase(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering=['-date','-pk']
-        constraints=[models.UniqueConstraint(fields=['supplier','supplier_invoice'],condition=models.Q(voided=False),name='unique_active_supplier_invoice'),
-            models.UniqueConstraint(fields=['delivery'],condition=models.Q(voided=False),name='one_active_purchase_per_delivery')]
+        constraints=[
+            models.UniqueConstraint(fields=['supplier','supplier_invoice','delivery'],condition=models.Q(voided=False),name='unique_active_supplier_invoice'),
+            models.UniqueConstraint(fields=['delivery'],condition=models.Q(voided=False),name='one_active_purchase_per_delivery')
+        ]
     def __str__(self):return self.number
     @property
     def fuel_cost(self):return (self.invoiced_litres*self.unit_cost).quantize(Decimal('0.01'),rounding=ROUND_HALF_UP)
@@ -703,12 +818,18 @@ class SupplierCredit(models.Model):
 
 
 class StaffAccess(models.Model):
+    ORGANISATION_CHOICES = [
+        ('station1', 'Hamara Pump Narai'),
+        ('station2', 'IOCL Shree Govind KSK'),
+    ]
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='station_access')
     role = models.CharField(max_length=12, choices=[('CASHIER', 'Cashier'), ('MANAGER', 'Manager'), ('ACCOUNTANT', 'Accountant'), ('VIEWER', 'Viewer')])
+    organisation = models.CharField(max_length=32, choices=ORGANISATION_CHOICES, default='station1')
+    must_change_password = models.BooleanField(default=False, help_text='Require password change on next login')
     active = models.BooleanField(default=True)
 
     def __str__(self):
-        return f'{self.user} / {self.get_role_display()}'
+        return f'{self.user} / {self.get_role_display()} ({self.get_organisation_display()})'
 
 
 class BusinessDayClose(models.Model):
@@ -958,3 +1079,46 @@ class ShortageRecovery(models.Model):
 
     class Meta:
         constraints=[models.CheckConstraint(condition=models.Q(amount__gt=0),name='positive_shortage_recovery')]
+
+
+class UserTwoFactor(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='two_factor')
+    secret = models.CharField(max_length=64, blank=True)
+    is_enabled = models.BooleanField(default=False)
+    backup_codes = models.JSONField(default=dict)
+    last_verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.user.username} (2FA: {"Enabled" if self.is_enabled else "Disabled"})'
+
+
+class LoginAttemptTracker(models.Model):
+    key = models.CharField(max_length=150, unique=True)
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+    last_attempt_at = models.DateTimeField(auto_now=True)
+
+    def is_locked(self):
+        if self.locked_until and timezone.now() < self.locked_until:
+            return True
+        return False
+
+    def record_failure(self, max_attempts=5, lockout_minutes=15):
+        now = timezone.now()
+        if self.locked_until and now >= self.locked_until:
+            self.failed_attempts = 0
+            self.locked_until = None
+        self.failed_attempts += 1
+        if self.failed_attempts >= max_attempts:
+            from datetime import timedelta
+            self.locked_until = now + timedelta(minutes=lockout_minutes)
+        self.save()
+
+    def record_success(self):
+        self.failed_attempts = 0
+        self.locked_until = None
+        self.save()
+
+    def __str__(self):
+        return f'{self.key} ({self.failed_attempts} fails, locked: {self.is_locked()})'

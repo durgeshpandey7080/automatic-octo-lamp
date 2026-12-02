@@ -1,0 +1,26 @@
+{% extends 'pump/base.html' %}{% load i18n %}{% block content %}
+<div style="max-width:540px;margin:30px auto;padding:32px;background:var(--panel-bg,#fff);border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);border:1px solid var(--border,#e2e8f0)">
+  <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px">
+    <div style="font-size:2.8rem">✅</div>
+    <div>
+      <h1 style="font-size:1.4rem;margin:0 0 4px">{% translate "Two-Factor Authentication is Active" %}</h1>
+      <p style="color:#059669;font-size:0.85rem;margin:0;font-weight:700">{% translate "Your account is protected by TOTP multi-factor security." %}</p>
+    </div>
+  </div>
+
+  <div style="background:var(--subtle,#f8fafc);padding:16px;border-radius:8px;font-size:0.85rem;line-height:1.6;margin-bottom:24px;border:1px solid var(--border,#e2e8f0)">
+    <p style="margin:4px 0">{% translate "Status:" %} <strong style="color:#059669">{% translate "Enabled & Verified" %}</strong></p>
+    <p style="margin:4px 0">{% translate "Last Verified:" %} <strong>{{ two_factor.last_verified_at|default:"Just now" }}</strong></p>
+    <p style="margin:4px 0">{% translate "Protected Account:" %} <strong>{{ user.username }}</strong></p>
+  </div>
+
+  <div style="display:flex;gap:12px">
+    <a href="{% url 'two_factor_disable' %}" class="button button-secondary" style="color:#dc2626;border-color:#fca5a5;flex:1;text-align:center">
+      {% translate "Disable 2FA" %}
+    </a>
+    <a href="{% if user.is_superuser %}{% url 'owner_dashboard' %}{% else %}{% url 'entry' %}{% endif %}" class="button" style="flex:1;text-align:center">
+      {% translate "Return to Dashboard" %}
+    </a>
+  </div>
+</div>
+{% endblock %}

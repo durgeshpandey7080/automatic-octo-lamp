@@ -22,7 +22,12 @@ def dashboard_graphics(end):
         d['diesel_height']=d['diesel']/volume_max*100 if volume_max else ZERO
         d['revenue_height']=d['revenue']/revenue_max*100 if revenue_max else ZERO
     receipts=list(Handover.objects.filter(shift__date=end))
-    methods=[('cash_received','Cash submitted','cash'),('paytm_business','Paytm Business','paytm'),('phonepe_business','PhonePe Business','phonepe'),('card','Card / POS','card'),('upi','Earlier unsplit UPI','legacy')]
+    cash_val=sum((h.cash_received for h in receipts),ZERO)
+    upi_val=sum((h.paytm_business + h.phonepe_business + h.upi for h in receipts),ZERO)
+    card_val=sum((h.card for h in receipts),ZERO)
+    drivetrack_val=sum((getattr(h, 'drivetrack_plus', ZERO) for h in receipts),ZERO)
+    digital_val=upi_val + card_val + drivetrack_val
+    methods=[('cash_received','Cash submitted','cash'),('paytm_business','Paytm Business','paytm'),('phonepe_business','PhonePe Business','phonepe'),('drivetrack_plus','Drive Track Plus','drivetrack'),('card','Card / POS','card'),('upi','Earlier unsplit UPI','legacy')]
     collections=[{'label':label,'value':sum((getattr(h,field) for h in receipts),ZERO),'color':color} for field,label,color in methods]
     collected=sum((c['value'] for c in collections),ZERO)
     for c in collections:c['percent']=c['value']/collected*100 if collected else ZERO
@@ -36,4 +41,5 @@ def dashboard_graphics(end):
     return {'graph_days':list(days.values()),'volume_max':volume_max,'revenue_max':revenue_max,
         'has_graph_data':any(d['shifts'] for d in days.values()),
         'graph_start':start,'graph_end':end,'collection_parts':collections,'collected_total':collected,
+        'cash_collected':cash_val,'digital_collected':digital_val,'upi_collected':upi_val,'card_collected':card_val,
         'collection_receipts':len(receipts),'tank_graphics':tanks}

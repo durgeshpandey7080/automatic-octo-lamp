@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Summary · {{ start_date|date:"d/m/Y" }} to {{ end_date|date:"d/m/Y" }} · {{ station_name }}</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 10mm 12mm 10mm 12mm;
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-size: 11px;
+            color: #0f172a;
+            background: #f8fafc;
+            margin: 0;
+            padding: 16px;
+        }
+        .container {
+            max-width: 1080px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+        .action-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #0f172a;
+            color: #ffffff;
+            padding: 10px 16px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        .action-bar a, .action-bar button {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #1e293b;
+            color: #ffffff;
+            border: 1px solid #475569;
+            padding: 6px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 4px;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .action-bar a:hover, .action-bar button:hover {
+            background: #334155;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #0f172a;
+            padding-bottom: 12px;
+            margin-bottom: 16px;
+        }
+        .station-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0 0 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .report-subtitle {
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin: 0;
+        }
+        .meta-box {
+            text-align: right;
+            font-size: 10px;
+            color: #64748b;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .kpi-card {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 10px 12px;
+            border-radius: 4px;
+        }
+        .kpi-card .label {
+            font-size: 9px;
+            font-weight: 700;
+            color: #475569;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+        .kpi-card .val {
+            font-size: 15px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .kpi-card .sub {
+            font-size: 9px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10px;
+            margin-bottom: 20px;
+        }
+        th {
+            background: #0f172a;
+            color: #ffffff;
+            font-weight: 700;
+            padding: 7px 8px;
+            text-align: right;
+            border: 1px solid #0f172a;
+        }
+        th:first-child, th:nth-child(2) {
+            text-align: left;
+        }
+        td {
+            padding: 6px 8px;
+            border: 1px solid #cbd5e1;
+            text-align: right;
+            font-family: "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+        td:first-child, td:nth-child(2) {
+            text-align: left;
+            font-family: inherit;
+        }
+        tr:nth-child(even) td {
+            background: #f8fafc;
+        }
+        tfoot td {
+            background: #e2e8f0 !important;
+            font-weight: 800;
+            color: #0f172a;
+            border-top: 2px solid #0f172a;
+        }
+        .signature-section {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 36px;
+            padding-top: 16px;
+        }
+        .sig-block {
+            width: 200px;
+            text-align: center;
+            border-top: 1px dashed #64748b;
+            padding-top: 8px;
+            font-size: 10px;
+            color: #334155;
+            font-weight: 600;
+        }
+        @media print {
+            body {
+                background: #ffffff;
+                padding: 0;
+            }
+            .container {
+                border: none;
+                box-shadow: none;
+                padding: 0;
+                max-width: 100%;
+            }
+            .action-bar {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="action-bar">
+        <div>
+            <a href="{% url 'report_sales_summary' %}?start_date={{ start_date_str }}&end_date={{ end_date_str }}">
+                &larr; Return to Interactive Report
+            </a>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <a href="{% url 'report_sales_summary_pdf' %}?start_date={{ start_date_str }}&end_date={{ end_date_str }}" target="_blank">
+                Download PDF
+            </a>
+            <a href="{% url 'report_sales_summary_xlsx' %}?start_date={{ start_date_str }}&end_date={{ end_date_str }}">
+                Download Excel (.xlsx)
+            </a>
+            <button onclick="window.print()" style="background:#2563eb;border-color:#3b82f6;">
+                Print (Ctrl+P)
+            </button>
+        </div>
+    </div>
+
+    <div class="header">
+        <div>
+            <h1 class="station-title">{{ station_name }}</h1>
+            <p class="report-subtitle">Monthly & Custom Date-Range Sales Summary Report</p>
+        </div>
+        <div class="meta-box">
+            <div><strong>Audit Period:</strong> {{ start_date|date:"d/m/Y" }} to {{ end_date|date:"d/m/Y" }}</div>
+            <div><strong>Active Days:</strong> {{ active_days_count }} &bull; <strong>Total Shifts:</strong> {{ total_shifts }}</div>
+            <div><strong>Generated:</strong> {{ generated_at|date:"d/m/Y H:i" }}</div>
+        </div>
+    </div>
+
+    <!-- KPI Box -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="label">Gross Turnover</div>
+            <div class="val">₹ {{ total_gross_turnover|floatformat:2 }}</div>
+            <div class="sub">Fuel + Lube Sales</div>
+        </div>
+        <div class="kpi-card">
+            <div class="label">Total Fuel Volume</div>
+            <div class="val">{{ total_fuel_litres|floatformat:3 }} L</div>
+            <div class="sub">Daily Avg: {{ avg_daily_litres|floatformat:1 }} L</div>
+        </div>
+        <div class="kpi-card">
+            <div class="label">Petrol (MS) Sales</div>
+            <div class="val">{{ total_ms_litres|floatformat:3 }} L</div>
+            <div class="sub">₹ {{ total_ms_amount|floatformat:2 }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="label">Diesel (HSD) Sales</div>
+            <div class="val">{{ total_hsd_litres|floatformat:3 }} L</div>
+            <div class="sub">₹ {{ total_hsd_amount|floatformat:2 }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="label">Daily Avg Turnover</div>
+            <div class="val">₹ {{ avg_daily_revenue|floatformat:2 }}</div>
+            <div class="sub">Over {{ active_days_count }} active days</div>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <table>
+        <thead>
+            <tr>
+                <th style="width:11%;">Date</th>
+                <th style="width:7%;text-align:center;">Shifts</th>
+                <th style="width:11%;">MS Litres</th>
+                <th style="width:12%;">MS Amount (₹)</th>
+                <th style="width:11%;">HSD Litres</th>
+                <th style="width:12%;">HSD Amount (₹)</th>
+                <th style="width:12%;">Fuel Volume (L)</th>
+                <th style="width:10%;">Lube (₹)</th>
+                <th style="width:14%;">Gross Total (₹)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in day_rows %}
+            {% if row.shifts_count > 0 or row.gross_total > 0 %}
+            <tr>
+                <td><strong>{{ row.date|date:"d/m/Y" }}</strong> ({{ row.date|date:"D" }})</td>
+                <td style="text-align:center;">{{ row.shifts_count }}</td>
+                <td>{{ row.ms_litres|floatformat:3 }}</td>
+                <td>{{ row.ms_amount|floatformat:2 }}</td>
+                <td>{{ row.hsd_litres|floatformat:3 }}</td>
+                <td>{{ row.hsd_amount|floatformat:2 }}</td>
+                <td><strong>{{ row.fuel_litres|floatformat:3 }}</strong></td>
+                <td>{{ row.lube_amount|floatformat:2 }}</td>
+                <td><strong>₹ {{ row.gross_total|floatformat:2 }}</strong></td>
+            </tr>
+            {% endif %}
+            {% empty %}
+            <tr>
+                <td colspan="9" style="text-align:center;padding:20px;color:#64748b;">
+                    No operational shift or sales entries recorded for this period.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="2">GRAND TOTAL</td>
+                <td>{{ total_ms_litres|floatformat:3 }}</td>
+                <td>₹ {{ total_ms_amount|floatformat:2 }}</td>
+                <td>{{ total_hsd_litres|floatformat:3 }}</td>
+                <td>₹ {{ total_hsd_amount|floatformat:2 }}</td>
+                <td>{{ total_fuel_litres|floatformat:3 }} L</td>
+                <td>₹ {{ total_lube_amount|floatformat:2 }}</td>
+                <td>₹ {{ total_gross_turnover|floatformat:2 }}</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="signature-section">
+        <div class="sig-block">
+            Shift Supervisor / Prepared By
+        </div>
+        <div class="sig-block">
+            Station Manager
+        </div>
+        <div class="sig-block">
+            Dealer / Authorized Signatory
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

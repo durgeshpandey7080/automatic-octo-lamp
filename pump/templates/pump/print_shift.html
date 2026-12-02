@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shift {{ shift.number }} Closing Report · {{ shift.date|date:"d/m/Y" }} · {{ station_name }}</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 12mm 10mm 12mm 10mm;
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-size: 11px;
+            color: #0f172a;
+            background: #f8fafc;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 820px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+        .action-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #0b2545;
+            color: #ffffff;
+            padding: 10px 16px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        .action-bar a, .action-bar button {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #1e3a8a;
+            color: #ffffff;
+            border: 1px solid #3b82f6;
+            padding: 6px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 4px;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .action-bar a:hover, .action-bar button:hover {
+            background: #2563eb;
+        }
+        .action-bar .btn-secondary {
+            background: rgba(255,255,255,0.15);
+            border-color: rgba(255,255,255,0.3);
+        }
+        .action-bar .btn-secondary:hover {
+            background: rgba(255,255,255,0.25);
+        }
+        .report-header {
+            text-align: center;
+            border-bottom: 2px solid #0b2545;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+        }
+        .report-header h1 {
+            font-size: 18px;
+            font-weight: 800;
+            color: #0b2545;
+            margin: 0 0 3px 0;
+            letter-spacing: 0.5px;
+        }
+        .report-header h2 {
+            font-size: 13px;
+            font-weight: 600;
+            color: #475569;
+            margin: 0 0 4px 0;
+        }
+        .report-header p {
+            font-size: 10px;
+            color: #64748b;
+            margin: 0;
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-bottom: 12px;
+        }
+        .meta-item {
+            font-size: 10.5px;
+        }
+        .meta-item strong {
+            color: #475569;
+            font-weight: 600;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10px;
+            margin-bottom: 12px;
+        }
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 4px 6px;
+            text-align: left;
+        }
+        th {
+            background: #0b2545;
+            color: #ffffff;
+            font-weight: 700;
+            text-align: center;
+            font-size: 9.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .center { text-align: center; }
+        .right { text-align: right; }
+        .bold { font-weight: 700; }
+        .badge {
+            display: inline-block;
+            padding: 1px 4px;
+            border-radius: 3px;
+            font-size: 8.5px;
+            font-weight: 700;
+        }
+        .badge-petrol { background: #fee2e2; color: #991b1b; }
+        .badge-diesel { background: #fef3c7; color: #92400e; }
+        .total-row {
+            background: #e2e8f0;
+            font-weight: 700;
+        }
+        .summary-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .summary-box {
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .summary-header {
+            background: #f1f5f9;
+            font-weight: 700;
+            font-size: 10.5px;
+            color: #0b2545;
+            padding: 5px 8px;
+            border-bottom: 1px solid #cbd5e1;
+            text-transform: uppercase;
+        }
+        .summary-table {
+            margin-bottom: 0;
+            font-size: 10px;
+        }
+        .summary-table td {
+            padding: 3.5px 8px;
+            border-top: none;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .summary-table tr:last-child td {
+            border-bottom: none;
+            font-weight: 700;
+            background: #f8fafc;
+        }
+        .signatures {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 16px;
+            margin-top: 28px;
+            text-align: center;
+        }
+        .sig-line {
+            border-top: 1px solid #0f172a;
+            padding-top: 5px;
+            font-size: 10px;
+            font-weight: 600;
+            color: #334155;
+        }
+        @media print {
+            body {
+                background: #ffffff;
+                padding: 0;
+            }
+            .container {
+                border: none;
+                box-shadow: none;
+                padding: 0;
+                max-width: 100%;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .action-bar {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="action-bar no-print">
+        <div>
+            <strong>Shift Closing Print Preview</strong> &nbsp;|&nbsp; 
+            <span>{{ shift.date|date:"d/m/Y" }} · Shift {{ shift.number }}</span>
+        </div>
+        <div style="display:flex; gap: 8px;">
+            <button onclick="window.print()">🖨️ Print Sheet</button>
+            <a href="{% url 'print_shift_pdf' shift.id %}" target="_blank">📄 Download PDF</a>
+            <a href="{% url 'print_shift_xlsx' shift.id %}">📊 Download Excel</a>
+            <a class="btn-secondary" href="{% url 'entry' %}">← Back to Entry</a>
+        </div>
+    </div>
+
+    <div class="report-header">
+        <h1>{{ station_name|upper }}</h1>
+        <h2>SHIFT CLOSING &amp; NOZZLE METER REPORT</h2>
+        <p>Affiliated to Hindustan Petroleum Corporation Limited (HPCL) · Station Code: {{ station_code|upper }}</p>
+    </div>
+
+    <div class="meta-grid">
+        <div class="meta-item"><strong>Date:</strong> {{ shift.date|date:"d/m/Y" }}</div>
+        <div class="meta-item"><strong>Shift:</strong> Shift {{ shift.number }}</div>
+        <div class="meta-item"><strong>Start Time:</strong> {{ shift.start_time|time:"h:i A"|default:"—" }}</div>
+        <div class="meta-item"><strong>End Time:</strong> {{ shift.end_time|time:"h:i A"|default:"—" }}</div>
+        <div class="meta-item" style="grid-column: span 2;"><strong>Remarks:</strong> {{ shift.remarks|default:"None" }}</div>
+        <div class="meta-item" style="grid-column: span 2;"><strong>Printed:</strong> {{ now|date:"d/m/Y H:i:s" }}</div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Noz</th>
+                <th>Fuel</th>
+                <th>Salesperson</th>
+                <th>Opening (L)</th>
+                <th>Closing (L)</th>
+                <th>Testing (L)</th>
+                <th>Sold (L)</th>
+                <th>Rate (₹)</th>
+                <th>Amount (₹)</th>
+                {% if has_rupee_meters %}
+                <th>Opening (₹)</th>
+                <th>Closing (₹)</th>
+                <th>Sold (₹)</th>
+                <th>Meter Diff (₹)</th>
+                {% endif %}
+                <th>Remarks</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in readings %}
+            <tr>
+                <td class="center bold">{{ r.nozzle.number }}</td>
+                <td class="center">
+                    <span class="badge {% if r.nozzle.tank.fuel == 'PETROL' %}badge-petrol{% else %}badge-diesel{% endif %}">
+                        {{ r.nozzle.tank.fuel }}
+                    </span>
+                </td>
+                <td>{{ r.salesperson|default:"Unassigned" }}</td>
+                <td class="right">{{ r.opening_litres|floatformat:3 }}</td>
+                <td class="right">{{ r.closing_litres|floatformat:3 }}</td>
+                <td class="right">{{ r.testing_litres|floatformat:3 }}</td>
+                <td class="right bold">{{ r.litres_sold|floatformat:3 }}</td>
+                <td class="right">{% if r.unit_price != None %}₹{{ r.unit_price|floatformat:2 }}{% else %}—{% endif %}</td>
+                <td class="right bold">{% if r.expected_amount != None %}₹{{ r.expected_amount|floatformat:2 }}{% else %}—{% endif %}</td>
+                {% if has_rupee_meters %}
+                <td class="right">{% if r.opening_rupees != None %}{{ r.opening_rupees|floatformat:2 }}{% else %}—{% endif %}</td>
+                <td class="right">{% if r.closing_rupees != None %}{{ r.closing_rupees|floatformat:2 }}{% else %}—{% endif %}</td>
+                <td class="right">{% if r.rupees_sold != None %}₹{{ r.rupees_sold|floatformat:2 }}{% else %}—{% endif %}</td>
+                <td class="right">{% if r.meter_difference != None %}₹{{ r.meter_difference|floatformat:2 }}{% else %}—{% endif %}</td>
+                {% endif %}
+                <td>
+                    {% if r.is_rollover %}<span style="color:#b91c1c; font-weight:600;">[Rollover: {{ r.rollover_reason }}] </span>{% endif %}
+                    {{ r.remarks }}
+                </td>
+            </tr>
+            {% endfor %}
+            <tr class="total-row">
+                <td colspan="5" class="center bold">SHIFT FUEL TOTALS</td>
+                <td class="right bold">{{ total_testing|floatformat:3 }}</td>
+                <td class="right bold">{{ total_litres|floatformat:3 }}</td>
+                <td></td>
+                <td class="right bold">₹{{ fuel_sales_total|floatformat:2 }}</td>
+                {% if has_rupee_meters %}
+                <td colspan="2"></td>
+                <td class="right bold">₹{{ rupee_meter_total|floatformat:2 }}</td>
+                <td colspan="2"></td>
+                {% else %}
+                <td></td>
+                {% endif %}
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="summary-container">
+        <div class="summary-box">
+            <div class="summary-header">Sales Summary</div>
+            <table class="summary-table">
+                <tr><td>MS (Petrol) Volume &amp; Sales</td><td class="right">{{ petrol_litres|floatformat:3 }} L</td><td class="right bold">₹{{ petrol_sales|floatformat:2 }}</td></tr>
+                <tr><td>HSD (Diesel) Volume &amp; Sales</td><td class="right">{{ diesel_litres|floatformat:3 }} L</td><td class="right bold">₹{{ diesel_sales|floatformat:2 }}</td></tr>
+                <tr><td>Total Fuel Sales</td><td class="right">{{ total_litres|floatformat:3 }} L</td><td class="right bold">₹{{ fuel_sales_total|floatformat:2 }}</td></tr>
+                <tr><td>Lubricants Sales</td><td></td><td class="right">₹{{ lube_total|floatformat:2 }}</td></tr>
+                <tr><td>Other Operating Income</td><td></td><td class="right">₹{{ income_total|floatformat:2 }}</td></tr>
+                <tr><td>Shift Discounts Deducted</td><td></td><td class="right">- ₹{{ discount_total|floatformat:2 }}</td></tr>
+                <tr style="border-top:2px solid #cbd5e1;"><td><strong>NET AMOUNT DUE</strong></td><td></td><td class="right bold" style="font-size:11px;">₹{{ net_total|floatformat:2 }}</td></tr>
+            </table>
+        </div>
+
+        <div class="summary-box">
+            <div class="summary-header">Collections &amp; Settlement</div>
+            <table class="summary-table">
+                <tr><td>Cash Collected</td><td class="right bold">₹{{ cash_collected|floatformat:2 }}</td></tr>
+                <tr><td>Digital UPI (PhonePe / Paytm)</td><td class="right">₹{{ upi_collected|floatformat:2 }}</td></tr>
+                <tr><td>Drive Track Plus (HPCL)</td><td class="right">₹{{ drivetrack_collected|floatformat:2 }}</td></tr>
+                <tr><td>Card / POS Swipes</td><td class="right">₹{{ card_collected|floatformat:2 }}</td></tr>
+                <tr><td>Customer Credit Sales</td><td class="right">₹{{ credit_sales|floatformat:2 }}</td></tr>
+                <tr><td>Shift Expenses / Vouchers</td><td class="right">₹{{ expenses_total|floatformat:2 }}</td></tr>
+                <tr><td>Expected Shift Cash</td><td class="right">₹{{ expected_cash|floatformat:2 }}</td></tr>
+                <tr style="border-top:2px solid #cbd5e1;">
+                    <td><strong>{% if cash_variance >= 0 %}CASH EXCESS{% else %}CASH SHORTAGE{% endif %}</strong></td>
+                    <td class="right bold" style="font-size:11px; color:{% if cash_variance >= 0 %}#166534{% else %}#b91c1c{% endif %};">
+                        ₹{{ cash_variance|floatformat:2 }}
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+    <div class="signatures">
+        <div class="sig-line">Shift Operator Signature</div>
+        <div class="sig-line">Shift Supervisor Signature</div>
+        <div class="sig-line">Manager / Owner Sign &amp; Seal</div>
+    </div>
+</div>
+
+</body>
+</html>

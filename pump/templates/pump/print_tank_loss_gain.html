@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tank Stock Loss / Gain Register · {{ start_date|date:"d/m/Y" }} to {{ end_date|date:"d/m/Y" }} · {{ station_name }}</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 10mm 12mm 10mm 12mm;
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-size: 11px;
+            color: #0f172a;
+            background: #f8fafc;
+            margin: 0;
+            padding: 16px;
+        }
+        .container {
+            max-width: 1080px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+        .action-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #0f172a;
+            color: #ffffff;
+            padding: 10px 16px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        .action-bar a, .action-bar button {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #1e293b;
+            color: #ffffff;
+            border: 1px solid #475569;
+            padding: 6px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 4px;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .action-bar a:hover, .action-bar button:hover {
+            background: #334155;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #0f172a;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+        }
+        .station-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0 0 4px;
+            text-transform: uppercase;
+        }
+        .report-subtitle {
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin: 0;
+        }
+        .meta-box {
+            text-align: right;
+            font-size: 10px;
+            color: #64748b;
+        }
+        .disclaimer-box {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 9.5px;
+            color: #475569;
+            margin-bottom: 14px;
+            line-height: 1.4;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .kpi-card {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 8px 10px;
+            border-radius: 4px;
+        }
+        .kpi-card .label {
+            font-size: 9px;
+            font-weight: 700;
+            color: #475569;
+            text-transform: uppercase;
+            margin-bottom: 3px;
+        }
+        .kpi-card .val {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .kpi-card .sub {
+            font-size: 8.5px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9.5px;
+            margin-bottom: 20px;
+        }
+        th {
+            background: #0f172a;
+            color: #ffffff;
+            font-weight: 700;
+            padding: 6px 8px;
+            text-align: right;
+            border: 1px solid #0f172a;
+        }
+        th:first-child, th:nth-child(2) {
+            text-align: left;
+        }
+        th:last-child {
+            text-align: center;
+        }
+        td {
+            padding: 5px 8px;
+            border: 1px solid #cbd5e1;
+            text-align: right;
+            font-family: "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+        td:first-child, td:nth-child(2) {
+            text-align: left;
+            font-family: inherit;
+        }
+        td:last-child {
+            text-align: center;
+            font-family: inherit;
+        }
+        tr:nth-child(even) td {
+            background: #f8fafc;
+        }
+        tfoot td {
+            background: #e2e8f0 !important;
+            font-weight: 800;
+            color: #0f172a;
+            border-top: 2px solid #0f172a;
+        }
+        .tag {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 3px;
+            font-size: 8.5px;
+            font-weight: 700;
+        }
+        .tag-danger { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+        .tag-info { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+        .tag-success { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+        .tag-neutral { background: #f1f5f9; color: #475569; }
+        .signature-section {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 36px;
+            padding-top: 16px;
+        }
+        .sig-block {
+            width: 200px;
+            text-align: center;
+            border-top: 1px dashed #64748b;
+            padding-top: 8px;
+            font-size: 10px;
+            color: #334155;
+            font-weight: 600;
+        }
+        @media print {
+            body {
+                background: #ffffff;
+                padding: 0;
+            }
+            .container {
+                border: none;
+                box-shadow: none;
+                padding: 0;
+                max-width: 100%;
+            }
+            .action-bar {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="action-bar">
+        <div>
+            <a href="{% url 'report_tank_loss_gain' %}?tank_id={% if selected_tank %}{{ selected_tank.id }}{% endif %}&start_date={{ start_date_str }}&end_date={{ end_date_str }}">
+                &larr; Return to Interactive Register
+            </a>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <a href="{% url 'report_tank_loss_gain_pdf' %}?tank_id={% if selected_tank %}{{ selected_tank.id }}{% endif %}&start_date={{ start_date_str }}&end_date={{ end_date_str }}" target="_blank">
+                Download PDF
+            </a>
+            <button onclick="window.print()" style="background:#2563eb;border-color:#3b82f6;">
+                Print (Ctrl+P)
+            </button>
+        </div>
+    </div>
+
+    <div class="header">
+        <div>
+            <h1 class="station-title">{{ station_name }}</h1>
+            <p class="report-subtitle">Underground Tank Stock Loss / Gain & Evaporation Register</p>
+        </div>
+        <div class="meta-box">
+            <div><strong>Audit Period:</strong> {{ start_date|date:"d/m/Y" }} to {{ end_date|date:"d/m/Y" }}</div>
+            <div><strong>Tank Filter:</strong> {% if selected_tank %}{{ selected_tank.name }} ({{ selected_tank.get_fuel_display }}){% else %}All Tanks{% endif %}</div>
+            <div><strong>Generated:</strong> {{ generated_at|date:"d/m/Y H:i" }}</div>
+        </div>
+    </div>
+
+    <div class="disclaimer-box">
+        <strong>OMC Statutory Tolerance Norms:</strong> Petrol (MS) allowable operational/handling loss: up to -0.59%. Diesel (HSD) allowable loss: up to -0.15%. Formula: Book Stock = Opening + Receipts − Meter Sales. Variance = Physical Closing Dip − Book Stock.
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="label">Total Meter Sales</div>
+            <div class="val">{{ total_sales_litres|floatformat:3 }} L</div>
+            <div class="sub">Through calibrated nozzles</div>
+        </div>
+        <div class="kpi-card">
+            <div class="label">Tanker Receipts</div>
+            <div class="val">{{ total_receipts_litres|floatformat:3 }} L</div>
+            <div class="sub">Decanted volume</div>
+        </div>
+        <div class="kpi-card">
+            <div class="label">Cumulative Variance</div>
+            <div class="val" style="color:{% if total_variance_litres < 0 %}#b91c1c{% else %}#15803d{% endif %};">
+                {% if total_variance_litres > 0 %}+{% endif %}{{ total_variance_litres|floatformat:3 }} L
+            </div>
+            <div class="sub">Dip vs Book Stock</div>
+        </div>
+        <div class="kpi-card">
+            <div class="label">Overall Variance %</div>
+            <div class="val">{{ overall_var_pct|floatformat:2 }} %</div>
+            <div class="sub">Relative to sales volume</div>
+        </div>
+        <div class="kpi-card">
+            <div class="label">Excess Loss Days</div>
+            <div class="val" style="color:{% if excess_loss_days_count > 0 %}#b91c1c{% else %}#15803d{% endif %};">
+                {{ excess_loss_days_count }}
+            </div>
+            <div class="sub">Exceeded statutory allowance</div>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width:11%;">Date</th>
+                <th style="width:13%;">Tank / Fuel</th>
+                <th style="width:11%;">Opening (L)</th>
+                <th style="width:10%;">Receipts (L)</th>
+                <th style="width:11%;">Meter Sales (L)</th>
+                <th style="width:11%;">Book Stock (L)</th>
+                <th style="width:11%;">Closing Dip (L)</th>
+                <th style="width:10%;">Variance (L)</th>
+                <th style="width:6%;">Var %</th>
+                <th style="width:6%;">Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in report_rows %}
+            <tr>
+                <td><strong>{{ r.date|date:"d/m/Y" }}</strong></td>
+                <td>{{ r.tank.name }} ({{ r.fuel }})</td>
+                <td>{{ r.opening_stock|floatformat:3 }}</td>
+                <td style="color:#15803d;">{% if r.receipts > 0 %}+{{ r.receipts|floatformat:3 }}{% else %}&mdash;{% endif %}</td>
+                <td>{% if r.meter_sales > 0 %}{{ r.meter_sales|floatformat:3 }}{% else %}&mdash;{% endif %}</td>
+                <td><strong>{{ r.book_stock|floatformat:3 }}</strong></td>
+                <td><strong>{{ r.actual_dip|floatformat:3 }}</strong></td>
+                <td style="font-weight:700;color:{% if r.variance < 0 %}#b91c1c{% elif r.variance > 0 %}#15803d{% endif %};">
+                    {% if r.variance > 0 %}+{% endif %}{{ r.variance|floatformat:3 }}
+                </td>
+                <td>{% if r.meter_sales > 0 %}{{ r.variance_pct|floatformat:2 }}%{% else %}&mdash;{% endif %}</td>
+                <td>
+                    {% if r.status == 'EXCESS_LOSS' %}
+                        <span class="tag tag-danger">EXCESS</span>
+                    {% elif r.status == 'NORMAL_LOSS' %}
+                        <span class="tag tag-info">NORMAL</span>
+                    {% elif r.status == 'GAIN' %}
+                        <span class="tag tag-success">GAIN</span>
+                    {% else %}
+                        <span class="tag tag-neutral">BAL</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="10" style="text-align:center;padding:20px;color:#64748b;">
+                    No stock reconciliation records found for this period.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="3">PERIOD TOTALS</td>
+                <td>{{ total_receipts_litres|floatformat:3 }} L</td>
+                <td>{{ total_sales_litres|floatformat:3 }} L</td>
+                <td colspan="2"></td>
+                <td style="font-size:11px;color:{% if total_variance_litres < 0 %}#b91c1c{% else %}#15803d{% endif %};">
+                    {% if total_variance_litres > 0 %}+{% endif %}{{ total_variance_litres|floatformat:3 }} L
+                </td>
+                <td>{{ overall_var_pct|floatformat:2 }}%</td>
+                <td>{% if excess_loss_days_count > 0 %}{{ excess_loss_days_count }} Alert{{ excess_loss_days_count|pluralize }}{% else %}Normal{% endif %}</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="signature-section">
+        <div class="sig-block">
+            Physical Dip Inspector / Tank Dip Officer
+        </div>
+        <div class="sig-block">
+            Station Inventory Supervisor
+        </div>
+        <div class="sig-block">
+            Dealer / Authorized Signatory
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

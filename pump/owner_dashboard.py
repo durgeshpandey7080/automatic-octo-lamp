@@ -169,5 +169,47 @@ def dashboard(request):
             baseline=sum((v['comparison_previous'] for v in views),ZERO)
             change=(sum((v['comparison_current'] for v in views),ZERO)-baseline)/baseline*100
             context['comparison']={'percent':abs(change),'up':change>=0,'previous':baseline}
+
+    # ---------------------------------------------------------------------------
+    # Executive BI & Profit Margin Analytics (Control AI Standard)
+    # ---------------------------------------------------------------------------
+    totals_ref = context.get('totals')
+    if not totals_ref and settings.STATION_CODE in summaries and 'metrics' in summaries[settings.STATION_CODE]:
+        totals_ref = {k: Decimal(summaries[settings.STATION_CODE]['metrics'][k]) for k in METRICS if k in summaries[settings.STATION_CODE]['metrics']}
+
+    if totals_ref:
+        petrol_litres = totals_ref.get('petrol_litres', ZERO)
+        diesel_litres = totals_ref.get('diesel_litres', ZERO)
+        total_fuel_litres = petrol_litres + diesel_litres
+        petrol_share_pct = (petrol_litres / total_fuel_litres * 100) if total_fuel_litres > 0 else Decimal('0.0')
+        diesel_share_pct = (diesel_litres / total_fuel_litres * 100) if total_fuel_litres > 0 else Decimal('0.0')
+
+        # Estimated Dealer Gross Commission (MS Petrol ~₹3.80/L, HSD Diesel ~₹2.60/L, Lubes ~18%)
+        est_petrol_margin = petrol_litres * Decimal('3.80')
+        est_diesel_margin = diesel_litres * Decimal('2.60')
+        est_lube_margin = totals_ref.get('lube_sales', ZERO) * Decimal('0.18')
+        total_est_margin = est_petrol_margin + est_diesel_margin + est_lube_margin
+
+        # Debtor Risk Waterfall (0-30 days vs 30+ days overdue)
+        debt_total = totals_ref.get('debtor_balance', ZERO)
+        debt_over_30 = totals_ref.get('debt_over_30', ZERO)
+        debt_current = max(debt_total - debt_over_30, ZERO)
+        debt_healthy_pct = (debt_current / debt_total * 100) if debt_total > 0 else Decimal('100.0')
+        debt_risk_pct = (debt_over_30 / debt_total * 100) if debt_total > 0 else Decimal('0.0')
+
+        context['bi_analytics'] = {
+            'total_fuel_litres': total_fuel_litres,
+            'petrol_share_pct': petrol_share_pct,
+            'diesel_share_pct': diesel_share_pct,
+            'est_petrol_margin': est_petrol_margin,
+            'est_diesel_margin': est_diesel_margin,
+            'est_lube_margin': est_lube_margin,
+            'total_est_margin': total_est_margin,
+            'debt_current': debt_current,
+            'debt_over_30': debt_over_30,
+            'debt_healthy_pct': debt_healthy_pct,
+            'debt_risk_pct': debt_risk_pct,
+        }
+
     response=render(request,'pump/owner_dashboard.html',context,status=200 if not errors else 503)
     return response

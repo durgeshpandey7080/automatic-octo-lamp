@@ -1,0 +1,218 @@
+{% extends 'pump/base.html' %}
+{% load i18n %}
+
+{% block content %}
+<div class="page-heading" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;margin-bottom:24px;">
+  <div>
+    <p class="eyebrow">{% translate "INVENTORY INTEGRITY & AUDIT" %}</p>
+    <h1 style="margin:4px 0;font-size:1.75rem;font-weight:700;color:var(--text-main);">{% translate "Tank Stock Loss / Gain Register" %}</h1>
+    <p class="subheading" style="color:var(--text-muted);font-size:0.9rem;margin:0;">
+      {{ station_name }} &bull; Period: <strong style="color:var(--text-main);">{{ start_date|date:"d M Y" }}</strong> to <strong style="color:var(--text-main);">{{ end_date|date:"d M Y" }}</strong>
+      &bull; {% translate "Daily tank reconciliation, decantation receipts, and OMC evaporation tracking." %}
+    </p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <a class="button button-secondary" href="{% url 'report_tank_loss_gain_print' %}?tank_id={% if selected_tank %}{{ selected_tank.id }}{% endif %}&start_date={{ start_date_str }}&end_date={{ end_date_str }}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="printer" style="width:16px;height:16px;"></i>
+      {% translate "Print Register" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'report_tank_loss_gain_pdf' %}?tank_id={% if selected_tank %}{{ selected_tank.id }}{% endif %}&start_date={{ start_date_str }}&end_date={{ end_date_str }}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;border-color:var(--accent-red, #ef4444);color:var(--accent-red, #ef4444);">
+      <i data-lucide="file-text" style="width:16px;height:16px;"></i>
+      {% translate "Export PDF" %}
+    </a>
+  </div>
+</div>
+
+<!-- Explainer Banner -->
+<div class="explainer" style="margin-bottom:24px;border-left:4px solid var(--accent-blue, #00c8ff);background:var(--subtle, rgba(0,200,255,0.06));padding:14px 18px;border-radius:8px;font-size:0.875rem;line-height:1.6;">
+  <strong style="color:var(--text-main);">{% translate "OMC Statutory Evaporation Tolerance Guidelines" %}</strong>
+  <p style="margin:4px 0 0;color:var(--text-muted);">
+    {% translate "Book Stock = Opening Dip + Tanker Receipts − Meter Sales. Daily Variance = Physical Closing Dip − Book Stock. Under OMC dealership statutory operating norms (HPCL / IOCL / BPCL), allowable operational evaporation is up to " %}
+    <strong style="color:var(--text-main);">-0.59% for Petrol (MS)</strong> {% translate "and" %} <strong style="color:var(--text-main);">-0.15% for High Speed Diesel (HSD)</strong>.
+    {% translate "Any loss exceeding this threshold is highlighted in red as an excess operational variance requiring immediate calibration or line inspection." %}
+  </p>
+</div>
+
+<!-- Filter Bar -->
+<div class="panel" style="padding:16px 20px;margin-bottom:24px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:12px;">
+  <form method="get" action="{% url 'report_tank_loss_gain' %}" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;">
+    <div style="display:flex;align-items:center;gap:8px;min-width:200px;">
+      <label for="tank_id" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "Tank:" %}</label>
+      <select id="tank_id" name="tank_id" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;width:100%;">
+        <option value="">{% translate "All Fuel Tanks" %}</option>
+        {% for t in tanks %}
+        <option value="{{ t.id }}" {% if selected_tank and selected_tank.id == t.id %}selected{% endif %}>
+          {{ t.name }} ({{ t.get_fuel_display }})
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;">
+      <label for="start_date" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "From:" %}</label>
+      <input type="date" id="start_date" name="start_date" value="{{ start_date_str }}" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;">
+    </div>
+    
+    <div style="display:flex;align-items:center;gap:8px;">
+      <label for="end_date" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "To:" %}</label>
+      <input type="date" id="end_date" name="end_date" value="{{ end_date_str }}" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;">
+    </div>
+
+    <button type="submit" class="button" style="padding:8px 18px;display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="filter" style="width:15px;height:15px;"></i>
+      {% translate "Filter Register" %}
+    </button>
+  </form>
+</div>
+
+<!-- KPI Cards -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:16px;margin-bottom:28px;">
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #00c8ff;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Total Meter Sales" %}</span>
+    <div style="font-size:1.4rem;font-weight:700;color:var(--accent-blue, #00c8ff);margin-top:4px;">
+      {{ total_sales_litres|floatformat:3 }} <span style="font-size:0.9rem;font-weight:500;">L</span>
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Dispensed through nozzles</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #10b981;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Tanker Receipts" %}</span>
+    <div style="font-size:1.4rem;font-weight:700;color:var(--accent-green, #10b981);margin-top:4px;">
+      {{ total_receipts_litres|floatformat:3 }} <span style="font-size:0.9rem;font-weight:500;">L</span>
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Decanted from tank trucks</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid {% if total_variance_litres < 0 %}#f59e0b{% else %}#10b981{% endif %};border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Net Cumulative Variance" %}</span>
+    <div style="font-size:1.4rem;font-weight:700;color:{% if total_variance_litres < 0 %}var(--accent-red, #ef4444){% else %}var(--accent-green, #10b981){% endif %};margin-top:4px;">
+      {% if total_variance_litres > 0 %}+{% endif %}{{ total_variance_litres|floatformat:3 }} <span style="font-size:0.9rem;font-weight:500;">L</span>
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Physical Dip vs Book Stock</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #8b5cf6;border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Overall Variance %" %}</span>
+    <div style="font-size:1.4rem;font-weight:700;color:var(--text-main);margin-top:4px;">
+      {% if overall_var_pct > 0 %}+{% endif %}{{ overall_var_pct|floatformat:2 }} %
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">% of total volume sold</div>
+  </div>
+
+  <div class="panel" style="padding:16px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid {% if excess_loss_days_count > 0 %}#ef4444{% else %}#10b981{% endif %};border-radius:10px;">
+    <span style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;">{% translate "Excess Loss Incidents" %}</span>
+    <div style="font-size:1.4rem;font-weight:800;color:{% if excess_loss_days_count > 0 %}var(--accent-red, #ef4444){% else %}var(--accent-green, #10b981){% endif %};margin-top:4px;">
+      {{ excess_loss_days_count }} <span style="font-size:0.9rem;font-weight:500;">day{{ excess_loss_days_count|pluralize }}</span>
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Exceeded OMC tolerance limit</div>
+  </div>
+</div>
+
+<!-- Register Table -->
+<div class="panel" style="padding:0;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:12px;overflow:hidden;">
+  <div style="padding:16px 20px;border-bottom:1px solid var(--border-color, rgba(255,255,255,0.08));display:flex;justify-content:space-between;align-items:center;">
+    <h2 style="font-size:1.1rem;font-weight:600;margin:0;color:var(--text-main);">{% translate "Daily Reconciliation Register" %}</h2>
+    <span style="font-size:0.85rem;color:var(--text-muted);">{{ report_rows|length }} record{{ report_rows|length|pluralize }}</span>
+  </div>
+
+  <div style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;text-align:left;font-size:0.86rem;">
+      <thead>
+        <tr style="background:rgba(255,255,255,0.02);border-bottom:1px solid var(--border-color, rgba(255,255,255,0.08));color:var(--text-muted);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">
+          <th style="padding:12px 14px;">{% translate "Date" %}</th>
+          <th style="padding:12px 12px;">{% translate "Tank / Fuel" %}</th>
+          <th style="padding:12px 12px;text-align:right;">{% translate "Opening (L)" %}</th>
+          <th style="padding:12px 12px;text-align:right;">{% translate "Receipts (L)" %}</th>
+          <th style="padding:12px 12px;text-align:right;">{% translate "Meter Sales (L)" %}</th>
+          <th style="padding:12px 12px;text-align:right;">{% translate "Book Stock (L)" %}</th>
+          <th style="padding:12px 12px;text-align:right;color:var(--accent-blue, #00c8ff);">{% translate "Actual Dip (L)" %}</th>
+          <th style="padding:12px 12px;text-align:right;">{% translate "Variance (L)" %}</th>
+          <th style="padding:12px 10px;text-align:right;">{% translate "Var %" %}</th>
+          <th style="padding:12px 14px;text-align:center;">{% translate "Status" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in report_rows %}
+        <tr style="border-bottom:1px solid var(--border-color, rgba(255,255,255,0.05));transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+          <td style="padding:10px 14px;color:var(--text-main);white-space:nowrap;font-weight:600;">
+            {{ r.date|date:"d M Y" }}
+          </td>
+          <td style="padding:10px 12px;">
+            <div style="font-weight:600;color:var(--text-main);">{{ r.tank.name }}</div>
+            <span class="status-tag {% if r.fuel == 'PETROL' %}success{% else %}warning{% endif %}" style="font-size:0.7rem;padding:1px 6px;">
+              {{ r.fuel_label }}
+            </span>
+          </td>
+          <td style="padding:10px 12px;text-align:right;font-family:monospace;color:var(--text-main);">
+            {{ r.opening_stock|floatformat:3 }}
+          </td>
+          <td style="padding:10px 12px;text-align:right;font-family:monospace;color:var(--accent-green, #10b981);">
+            {% if r.receipts > 0 %}+{{ r.receipts|floatformat:3 }}{% else %}&mdash;{% endif %}
+          </td>
+          <td style="padding:10px 12px;text-align:right;font-family:monospace;color:var(--text-main);">
+            {% if r.meter_sales > 0 %}{{ r.meter_sales|floatformat:3 }}{% else %}&mdash;{% endif %}
+          </td>
+          <td style="padding:10px 12px;text-align:right;font-family:monospace;font-weight:600;color:var(--text-main);">
+            {{ r.book_stock|floatformat:3 }}
+          </td>
+          <td style="padding:10px 12px;text-align:right;font-family:monospace;font-weight:600;color:var(--accent-blue, #00c8ff);">
+            {{ r.actual_dip|floatformat:3 }}
+          </td>
+          <td style="padding:10px 12px;text-align:right;font-family:monospace;font-weight:700;color:{% if r.variance < 0 %}var(--accent-red, #ef4444){% elif r.variance > 0 %}var(--accent-green, #10b981){% else %}var(--text-muted){% endif %};">
+            {% if r.variance > 0 %}+{% endif %}{{ r.variance|floatformat:3 }}
+          </td>
+          <td style="padding:10px 10px;text-align:right;font-family:monospace;font-size:0.8rem;color:var(--text-muted);">
+            {% if r.meter_sales > 0 %}{{ r.variance_pct|floatformat:2 }}%{% else %}&mdash;{% endif %}
+          </td>
+          <td style="padding:10px 14px;text-align:center;">
+            {% if r.status == 'EXCESS_LOSS' %}
+              <span class="status-tag danger" style="font-size:0.7rem;padding:2px 8px;font-weight:700;">
+                <i data-lucide="alert-triangle" style="width:12px;height:12px;vertical-align:middle;margin-right:2px;"></i> {% translate "EXCESS LOSS" %}
+              </span>
+            {% elif r.status == 'NORMAL_LOSS' %}
+              <span class="status-tag info" style="font-size:0.7rem;padding:2px 8px;">
+                {% translate "NORMAL EVAP" %}
+              </span>
+            {% elif r.status == 'GAIN' %}
+              <span class="status-tag success" style="font-size:0.7rem;padding:2px 8px;">
+                {% translate "GAIN" %}
+              </span>
+            {% else %}
+              <span class="status-tag" style="font-size:0.7rem;padding:2px 8px;background:rgba(255,255,255,0.08);color:var(--text-muted);">
+                {% translate "BALANCED" %}
+              </span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="10" style="padding:32px;text-align:center;color:var(--text-muted);">
+            <i data-lucide="inbox" style="width:36px;height:36px;margin-bottom:8px;opacity:0.5;"></i>
+            <p style="margin:0;font-size:0.95rem;">{% translate "No stock or tank dip records found for the selected period." %}</p>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot style="background:rgba(255,255,255,0.03);border-top:2px solid var(--border-color, rgba(255,255,255,0.15));font-weight:700;">
+        <tr>
+          <td colspan="3" style="padding:14px 14px;color:var(--text-main);text-transform:uppercase;">{% translate "Period Totals" %}</td>
+          <td style="padding:14px 12px;text-align:right;font-family:monospace;color:var(--accent-green, #10b981);">{{ total_receipts_litres|floatformat:3 }} L</td>
+          <td style="padding:14px 12px;text-align:right;font-family:monospace;color:var(--text-main);">{{ total_sales_litres|floatformat:3 }} L</td>
+          <td colspan="2"></td>
+          <td style="padding:14px 12px;text-align:right;font-family:monospace;color:{% if total_variance_litres < 0 %}var(--accent-red, #ef4444){% else %}var(--accent-green, #10b981){% endif %};">
+            {% if total_variance_litres > 0 %}+{% endif %}{{ total_variance_litres|floatformat:3 }} L
+          </td>
+          <td style="padding:14px 10px;text-align:right;font-family:monospace;">{{ overall_var_pct|floatformat:2 }}%</td>
+          <td style="padding:14px 14px;text-align:center;">
+            {% if excess_loss_days_count > 0 %}
+            <span class="status-tag danger" style="font-size:0.75rem;">{{ excess_loss_days_count }} Alert{{ excess_loss_days_count|pluralize }}</span>
+            {% else %}
+            <span class="status-tag success" style="font-size:0.75rem;">Normal</span>
+            {% endif %}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endblock %}

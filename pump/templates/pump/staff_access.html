@@ -1,3 +1,179 @@
-{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}<div class="page-heading"><div><p class="eyebrow">{% translate "OWNER ONLY" %}</p><h1>{% translate "Staff permissions" %}</h1><p class="muted">{% translate "Roles apply only to this organisation. Superadmins retain access to both." %}</p></div></div>
-<section class="panel"><div class="panel-heading"><div><h2>{% translate "Assign an existing login" %}</h2><p>{% translate "Create login accounts in Administration first. No passwords are displayed here." %}</p><form class="control-form" method="post">{% csrf_token %}{{ form.as_p }}<button class="button">{% translate "Save station access" %}</button></form></div></div></section>
-<section class="panel"><div class="panel-heading"><div><h2>{% translate "Role limits" %}</h2><p>{% translate "Cashier: shift readings, duty opening, handovers, credit slips and lube sales; no salaries, suppliers or administration. Manager: operational records and daily reviews; no user administration or backups. Accountant and Viewer: read-only application access. Disabled users cannot use this station except to log out." %}</p><p>{% translate "Cashier access is station-wide; individual salesperson-only record filtering is not implemented. Existing accounts marked LEGACY keep their previous permissions until the owner assigns a role. Review these accounts before staff rollout." %}</p></div></div><div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Login" %}</th><th>{% translate "Current access" %}</th></tr></thead><tbody>{% for row in access_users %}<tr><td>{{ row.username }}</td><td>{{ row.role }}</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
+{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "OWNER ONLY · MULTI-STATION ACCESS CONTROL" %}</p>
+    <h1>{% translate "Staff Access & Organisation Assignment" %}</h1>
+    <p class="muted">
+      {% translate "Only Admin has access to both organisations. All other staff users are bound strictly to their assigned organisation." %}
+    </p>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:24px;margin-bottom:28px">
+  <!-- Card 1: Create New User & Assign Organisation -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2 style="font-size:1.1rem;display:flex;align-items:center;gap:8px">
+          <span>👤＋</span> {% translate "Create New User ID" %}
+        </h2>
+        <p style="font-size:0.85rem;color:var(--muted)">
+          {% translate "Create a new login ID and bind them directly to a specific station." %}
+        </p>
+      </div>
+    </div>
+    <form class="control-form" method="post" style="padding:16px">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_user">
+      
+      {% if create_form.errors %}
+      <div class="flash flash-error" style="margin-bottom:12px;background:#fee2e2;border:1px solid #ef4444;color:#b91c1c;padding:10px;border-radius:6px">
+        {% for field, errors in create_form.errors.items %}
+          {% for error in errors %}<p style="margin:2px 0"><strong>{{ field|title }}:</strong> {{ error }}</p>{% endfor %}
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {{ create_form.as_p }}
+      <button type="submit" class="button" style="width:100%;margin-top:12px">
+        {% translate "Create User & Assign Station →" %}
+      </button>
+    </form>
+  </section>
+
+  <!-- Card 2: Update Existing User Access -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2 style="font-size:1.1rem;display:flex;align-items:center;gap:8px">
+          <span>⚙️</span> {% translate "Update Station & Role Assignment" %}
+        </h2>
+        <p style="font-size:0.85rem;color:var(--muted)">
+          {% translate "Modify the station assignment or change roles for existing users." %}
+        </p>
+      </div>
+    </div>
+    <form class="control-form" method="post" style="padding:16px">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_access">
+
+      {% if update_form.errors %}
+      <div class="flash flash-error" style="margin-bottom:12px;background:#fee2e2;border:1px solid #ef4444;color:#b91c1c;padding:10px;border-radius:6px">
+        {% for field, errors in update_form.errors.items %}
+          {% for error in errors %}<p style="margin:2px 0"><strong>{{ field|title }}:</strong> {{ error }}</p>{% endfor %}
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {{ update_form.as_p }}
+      <button type="submit" class="button button-secondary" style="width:100%;margin-top:12px">
+        {% translate "Save Station Assignment" %}
+      </button>
+    </form>
+  </section>
+
+  <!-- Card 3: Reset / Set Default Password -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2 style="font-size:1.1rem;display:flex;align-items:center;gap:8px">
+          <span>🔑</span> {% translate "Reset Default Password" %}
+        </h2>
+        <p style="font-size:0.85rem;color:var(--muted)">
+          {% translate "Superadmin can set any default password and force a change on next login." %}
+        </p>
+      </div>
+    </div>
+    <form class="control-form" method="post" style="padding:16px">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="reset_password">
+
+      {% if reset_form.errors %}
+      <div class="flash flash-error" style="margin-bottom:12px;background:#fee2e2;border:1px solid #ef4444;color:#b91c1c;padding:10px;border-radius:6px">
+        {% for field, errors in reset_form.errors.items %}
+          {% for error in errors %}<p style="margin:2px 0"><strong>{{ field|title }}:</strong> {{ error }}</p>{% endfor %}
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {{ reset_form.as_p }}
+      <button type="submit" class="button button-secondary" style="width:100%;margin-top:12px">
+        {% translate "Reset Password for User →" %}
+      </button>
+    </form>
+  </section>
+</div>
+
+<!-- Card 4: Roster of All Users and Assigned Organisations -->
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <h2 style="font-size:1.15rem">{% translate "User Roster & Assigned Organisations" %}</h2>
+      <p style="font-size:0.85rem;color:var(--muted)">
+        {% translate "Staff members only have access to their designated organisation. Admins have cross-station access." %}
+      </p>
+    </div>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Username" %}</th>
+          <th>{% translate "Role" %}</th>
+          <th>{% translate "Assigned Organisation" %}</th>
+          <th>{% translate "Cross-Station Access" %}</th>
+          <th>{% translate "First-Login Change" %}</th>
+          <th>{% translate "Status" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in access_users %}
+        <tr>
+          <td>
+            <strong>{{ row.username }}</strong>
+            {% if row.is_superuser %}
+              <span class="role-badge" style="background:#e0f2fe;color:#0369a1;padding:2px 6px;border-radius:4px;font-size:0.75rem;margin-left:6px">Superadmin</span>
+            {% endif %}
+          </td>
+          <td>{{ row.role }}</td>
+          <td>
+            {% if row.org_code == 'both' %}
+              <span style="color:#0f766e;font-weight:700">🏢 Both Stations (Hamara Pump & IOCL Shree Govind)</span>
+            {% elif row.org_code == 'station1' %}
+              <span style="color:#1d4ed8;font-weight:600">⛽ Hamara Pump Narai</span>
+            {% elif row.org_code == 'station2' %}
+              <span style="color:#b45309;font-weight:600">⛽ IOCL Shree Govind KSK</span>
+            {% else %}
+              <span style="color:#64748b">{{ row.organisation }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if row.is_superuser %}
+              <span style="color:#16a34a;font-weight:600">✓ Allowed (Admin Switcher)</span>
+            {% else %}
+              <span style="color:#dc2626;font-weight:600">✗ Blocked (Assigned Station Only)</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if row.is_superuser %}
+              <span style="color:#64748b">—</span>
+            {% elif row.must_change_password %}
+              <span style="color:#d97706;font-weight:600;background:#fef3c7;padding:2px 6px;border-radius:4px;font-size:0.75rem">⚠️ Change Required</span>
+            {% else %}
+              <span style="color:#16a34a;font-weight:600;background:#dcfce7;padding:2px 6px;border-radius:4px;font-size:0.75rem">✓ Set & Active</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if row.active %}
+              <span style="color:#16a34a;font-weight:600">● Active</span>
+            {% else %}
+              <span style="color:#94a3b8">○ Disabled</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

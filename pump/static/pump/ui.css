@@ -64,3 +64,41 @@ h1{font-size:32px;letter-spacing:-1.1px;font-weight:700}h2{font-size:18px;letter
 .rollover-popup .rollover-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .rollover-popup .rollover-row input[type=number]{max-width:140px}
 .rupee-preview{font-size:11px;font-weight:600;color:#0e7261}
+
+/* Web Access, Network Connectivity & Mobile Touch Ergonomics */
+.web-access-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #065f46;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.web-access-pill:hover {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #10b981;
+}
+.web-modal::backdrop {
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(3px);
+}
+@media (max-width: 900px) {
+  .entry-table th:first-child {
+    position: sticky;
+    left: 0;
+    background: #fff;
+    z-index: 5;
+    box-shadow: 3px 0 8px rgba(0, 0, 0, 0.08);
+  }
+  .entry-table thead tr:first-child th:first-child,
+  .entry-table thead tr:nth-child(2) th:first-child {
+    z-index: 6;
+    background: #f5f8f7;
+  }
+}

@@ -1,0 +1,296 @@
+{% extends 'pump/base.html' %}
+{% load i18n interface %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">{% translate "SHIFT RECONCILIATION &amp; AUDIT" %}</p>
+        <h1>{% translate "Shift" %} {{ shift.number }} {% translate "Reconciliation" %}</h1>
+        <p class="subheading">{{ station_name }} · {{ shift.date|date:"l, d F Y" }}</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a class="button button-secondary" href="{% url 'print_shift_sheet' shift.id %}" target="_blank">🖨️ {% translate "A4 Print Sheet" %}</a>
+        <a class="button button-secondary" href="{% url 'print_shift_pdf' shift.id %}">📄 {% translate "PDF" %}</a>
+        <a class="button button-secondary" href="{% url 'print_shift_xlsx' shift.id %}">📊 {% translate "Excel" %}</a>
+        <a class="button" href="{% url 'shift_workspace' %}?shift={{ shift.id }}">← {% translate "Shift Workspace" %}</a>
+    </div>
+</div>
+
+{% if is_closed %}
+<div class="explainer" style="background:#fee2e2; border-color:#f87171; color:#991b1b;">
+    <strong>🔒 {% translate "Date Locked & Closed" %}</strong>
+    <p>{% translate "This business date has been closed and locked by owner approval. Further corrections and adjustments are blocked unless the date is reopened." %}</p>
+</div>
+{% endif %}
+
+<!-- Reconciliation Status Banner -->
+<div class="explainer" style="{% if summary.is_approved %}background:#f0fdf4; border-color:#86efac;{% elif summary.issues %}background:#fffbeb; border-color:#fde047;{% else %}background:#eff6ff; border-color:#93c5fd;{% endif %}">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+            <strong style="font-size:13px; color:{% if summary.is_approved %}#166534{% elif summary.issues %}#854d0e{% else %}#1e40af{% endif %};">
+                {% if summary.is_approved %}
+                    ✓ {% translate "Reconciled &amp; Approved by Supervisor" %}
+                {% elif summary.issues %}
+                    ⚠ {% translate "Reconciliation Exceptions Flagged" %} ({{ summary.issues|length }})
+                {% else %}
+                    ✓ {% translate "Balanced &amp; Ready for Approval" %}
+                {% endif %}
+            </strong>
+            <p style="margin:4px 0 0 0; font-size:12px;">
+                {% if summary.approval_event %}
+                    {% translate "Approved by" %} <strong>{{ summary.approval_event.actor }}</strong> {% translate "on" %} {{ summary.approval_event.created_at|date:"d M Y, H:i" }}.
+                    {% if summary.approval_event.reason %}<br/><em>"{% translate "Note" %}: {{ summary.approval_event.reason }}"</em>{% endif %}
+                {% else %}
+                    {% translate "Automatic comparison of nozzle sales, credit, expenses and collected physical money." %}
+                {% endif %}
+            </p>
+        </div>
+        <div>
+            <span class="status-tag {% if summary.cash_variance == 0 %}balanced{% elif summary.cash_variance > 0 %}excess{% else %}shortage{% endif %}" style="font-size:12px; padding:4px 10px;">
+                {% if summary.cash_variance == 0 %}
+                    {% translate "Cash Balanced (₹0.00)" %}
+                {% elif summary.cash_variance > 0 %}
+                    {% translate "Cash Excess" %}: +₹{{ summary.cash_variance|floatformat:2 }}
+                {% else %}
+                    {% translate "Cash Shortage" %}: -₹{{ summary.total_shortages|floatformat:2 }}
+                {% endif %}
+            </span>
+        </div>
+    </div>
+
+    {% if summary.issues %}
+    <div style="margin-top:10px; padding-top:8px; border-top:1px dashed #fde047;">
+        <ul style="margin:0; padding-left:20px; font-size:11.5px; color:#854d0e;">
+            {% for issue in summary.issues %}
+            <li>{{ issue }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Comparison Metrics -->
+<div class="metrics">
+    <article class="metric">
+        <div class="metric-label">{% translate "Fuel Litres Sold" %}</div>
+        <p class="metric-value">{{ summary.total_litres|floatformat:3 }} L</p>
+        <p>Petrol: {{ summary.petrol_litres|floatformat:1 }} L · Diesel: {{ summary.diesel_litres|floatformat:1 }} L</p>
+    </article>
+    <article class="metric">
+        <div class="metric-label">{% translate "Total Net Sales Due" %}</div>
+        <p class="metric-value">₹{{ summary.net_sales|floatformat:2 }}</p>
+        <p>Fuel: ₹{{ summary.fuel_sales_total|floatformat:2 }} · Lube: ₹{{ summary.lube_total|floatformat:2 }}</p>
+    </article>
+    <article class="metric">
+        <div class="metric-label">{% translate "Total Collections Settled" %}</div>
+        <p class="metric-value">₹{{ summary.cash_collected|add:summary.upi_collected|add:summary.card_collected|add:summary.drivetrack_collected|add:summary.credit_sales|add:summary.expenses_total|floatformat:2 }}</p>
+        <p>Cash: ₹{{ summary.cash_collected|floatformat:2 }} · Digital &amp; Cards: ₹{{ summary.upi_collected|add:summary.card_collected|add:summary.drivetrack_collected|floatformat:2 }}</p>
+    </article>
+    <article class="metric">
+        <div class="metric-label">{% translate "Cash Variance" %}</div>
+        <p class="metric-value" style="color:{% if summary.cash_variance >= 0 %}#166534{% else %}#b91c1c{% endif %};">
+            {% if summary.cash_variance >= 0 %}+{% endif %}₹{{ summary.cash_variance|floatformat:2 }}
+        </p>
+        <p>{% if summary.cash_variance == 0 %}Perfect Balance{% elif summary.cash_variance > 0 %}Cash Excess{% else %}Cash Shortage{% endif %}</p>
+    </article>
+</div>
+
+<!-- Section: Nozzle Readings & Authorized Corrections -->
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>{% translate "Nozzle Meter Readings &amp; Rates" %}</h2>
+            <p class="muted">{% translate "Review recorded dispenser readings. Authorized managers can correct errors with a recorded audit trail." %}</p>
+        </div>
+    </div>
+    <div class="scroll">
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th>{% translate "Noz" %}</th>
+                    <th>{% translate "Fuel" %}</th>
+                    <th>{% translate "Salesperson" %}</th>
+                    <th>{% translate "Opening (L)" %}</th>
+                    <th>{% translate "Closing (L)" %}</th>
+                    <th>{% translate "Test (L)" %}</th>
+                    <th>{% translate "Sold (L)" %}</th>
+                    <th>{% translate "Rate (₹)" %}</th>
+                    <th>{% translate "Amount Due" %}</th>
+                    {% if summary.has_rupee_meters %}
+                    <th>{% translate "Sold (₹)" %}</th>
+                    <th>{% translate "Meter Diff" %}</th>
+                    {% endif %}
+                    <th>{% translate "Remarks / Rollover" %}</th>
+                    {% if can_manage and not is_closed %}
+                    <th>{% translate "Action" %}</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in summary.readings %}
+                <tr>
+                    <td><strong>{{ r.nozzle.number }}</strong></td>
+                    <td>{{ r.nozzle.tank.fuel }}</td>
+                    <td>{{ r.salesperson|default:"Unassigned" }}</td>
+                    <td>{{ r.opening_litres|floatformat:3 }}</td>
+                    <td>{{ r.closing_litres|floatformat:3 }}</td>
+                    <td>{{ r.testing_litres|floatformat:3 }}</td>
+                    <td><strong>{{ r.litres_sold|floatformat:3 }}</strong></td>
+                    <td>₹{{ r.unit_price|floatformat:2 }}</td>
+                    <td><strong>₹{{ r.expected_amount|floatformat:2 }}</strong></td>
+                    {% if summary.has_rupee_meters %}
+                    <td>{% if r.rupees_sold != None %}₹{{ r.rupees_sold|floatformat:2 }}{% else %}—{% endif %}</td>
+                    <td style="{% if r.meter_difference and r.meter_difference != 0 %}color:#b91c1c; font-weight:600;{% endif %}">
+                        {% if r.meter_difference != None %}₹{{ r.meter_difference|floatformat:2 }}{% else %}—{% endif %}
+                    </td>
+                    {% endif %}
+                    <td>
+                        {% if r.is_rollover %}<span style="color:#b91c1c; font-weight:600;">[Rollover] </span>{% endif %}
+                        {{ r.remarks|default:"—" }}
+                    </td>
+                    {% if can_manage and not is_closed %}
+                    <td>
+                        <a class="button button-small button-secondary" href="{% url 'reading_correct' r.pk %}">✏️ {% translate "Correct" %}</a>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Section: Sales vs Payment Collections Breakdown -->
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>{% translate "Shift Financial Reconciliation" %}</h2>
+            <p class="muted">{% translate "Comparison between expected revenues and physical settlement." %}</p>
+        </div>
+    </div>
+    <div class="scroll">
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th style="width:50%;">{% translate "Expected Revenues (Sales)" %}</th>
+                    <th style="width:50%;">{% translate "Settlement &amp; Collections Received" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>
+                        <table style="width:100%; border:none; margin:0;">
+                            <tr><td>Motor Spirit (MS Petrol) Sales:</td><td class="right"><strong>₹{{ summary.petrol_sales|floatformat:2 }}</strong></td></tr>
+                            <tr><td>High Speed Diesel (HSD) Sales:</td><td class="right"><strong>₹{{ summary.diesel_sales|floatformat:2 }}</strong></td></tr>
+                            <tr><td>Lubricants Sold on Shift:</td><td class="right">₹{{ summary.lube_total|floatformat:2 }}</td></tr>
+                            <tr><td>Other Shift Incomes:</td><td class="right">₹{{ summary.income_total|floatformat:2 }}</td></tr>
+                            <tr><td>Shift Discounts Deducted:</td><td class="right" style="color:#b91c1c;">- ₹{{ summary.discount_total|floatformat:2 }}</td></tr>
+                            <tr style="border-top:1px solid #cbd5e1; font-size:12px;">
+                                <td><strong>{% translate "TOTAL NET AMOUNT DUE" %}:</strong></td>
+                                <td class="right"><strong>₹{{ summary.net_sales|floatformat:2 }}</strong></td>
+                            </tr>
+                        </table>
+                    </td>
+                    <td>
+                        <table style="width:100%; border:none; margin:0;">
+                            <tr><td>Cash Handed Over by Operators:</td><td class="right"><strong>₹{{ summary.cash_collected|floatformat:2 }}</strong></td></tr>
+                            <tr><td>Digital Payments (UPI / Paytm / PhonePe):</td><td class="right">₹{{ summary.upi_collected|floatformat:2 }}</td></tr>
+                            <tr><td>Drive Track Plus (HPCL Fleet Card):</td><td class="right">₹{{ summary.drivetrack_collected|floatformat:2 }}</td></tr>
+                            <tr><td>Card POS Swipes:</td><td class="right">₹{{ summary.card_collected|floatformat:2 }}</td></tr>
+                            <tr><td>Customer Credit Sales:</td><td class="right">₹{{ summary.credit_sales|floatformat:2 }}</td></tr>
+                            <tr><td>Shift Expense Vouchers Paid:</td><td class="right">₹{{ summary.expenses_total|floatformat:2 }}</td></tr>
+                            <tr style="border-top:1px solid #cbd5e1; font-size:12px;">
+                                <td><strong>{% translate "TOTAL COLLECTIONS ACCOUNTED" %}:</strong></td>
+                                <td class="right"><strong>₹{{ summary.cash_collected|add:summary.upi_collected|add:summary.card_collected|add:summary.drivetrack_collected|add:summary.credit_sales|add:summary.expenses_total|floatformat:2 }}</strong></td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Section: Supervisor Approval & Sign-Off -->
+{% if can_manage and not is_closed %}
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>{% translate "Supervisor Reconciliation Approval" %}</h2>
+            <p class="muted">{% translate "Verify and approve this shift. If approving with variances or incomplete items, a documented explanation is required." %}</p>
+        </div>
+    </div>
+    <form method="post" class="ledger-form">
+        {% csrf_token %}
+        <div class="field">
+            {{ approval_form.supervisor_notes.label_tag }}
+            {{ approval_form.supervisor_notes }}
+            {{ approval_form.supervisor_notes.errors }}
+        </div>
+
+        {% if summary.issues %}
+        <div class="field" style="background:#fffbeb; padding:10px; border-radius:4px; border:1px solid #fde047;">
+            <label style="color:#854d0e; font-weight:700;">
+                ⚠ {% translate "Exception Override Explanation (Mandatory — min 10 characters)" %}
+            </label>
+            {{ approval_form.exception_reason }}
+            {{ approval_form.exception_reason.errors }}
+            <small style="color:#713f12;">{% translate "Explain why this shift is approved with the above exceptions (e.g. operator shortage acknowledged, meter difference verified with technician, etc.)." %}</small>
+        </div>
+        {% endif %}
+
+        <div style="margin-top:12px;">
+            <button type="submit" name="approve_shift" class="button">
+                {% if summary.is_approved %}✓ {% translate "Update Shift Approval" %}{% else %}✓ {% translate "Approve &amp; Log Shift Reconciliation" %}{% endif %}
+            </button>
+        </div>
+    </form>
+</section>
+{% endif %}
+
+<!-- Section: Audit Log for Shift and Readings -->
+{% if audit_events or reading_audits %}
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>{% translate "Audit Trail (Shift &amp; Readings)" %}</h2>
+            <p class="muted">{% translate "Complete history of approvals and meter corrections for this shift." %}</p>
+        </div>
+    </div>
+    <div class="scroll">
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th>{% translate "Timestamp" %}</th>
+                    <th>{% translate "Actor" %}</th>
+                    <th>{% translate "Action" %}</th>
+                    <th>{% translate "Target" %}</th>
+                    <th>{% translate "Documented Reason" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for event in audit_events %}
+                <tr>
+                    <td>{{ event.created_at|date:"d M Y, H:i:s" }}</td>
+                    <td><strong>{{ event.actor }}</strong></td>
+                    <td><span class="status-tag balanced">{{ event.action }}</span></td>
+                    <td>Shift {{ shift.number }} (ID {{ shift.pk }})</td>
+                    <td>{{ event.reason }}</td>
+                </tr>
+                {% endfor %}
+                {% for event in reading_audits %}
+                <tr>
+                    <td>{{ event.created_at|date:"d M Y, H:i:s" }}</td>
+                    <td><strong>{{ event.actor }}</strong></td>
+                    <td><span class="status-tag pending">{{ event.action }}</span></td>
+                    <td>Reading #{{ event.object_id }}</td>
+                    <td>{{ event.reason }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% endblock %}

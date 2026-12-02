@@ -1,5 +1,119 @@
 {% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
-<div class="page-heading"><div><p class="eyebrow">{% translate "CUSTOMER CREDIT" %}</p><h1>{% translate "Debtor accounts" %}</h1><p class="subheading">{% translate "Track who owes you, credit fuel sales, and repayments." %}</p></div><div class="action-row"><a class="button button-secondary" href="{% url 'credit_sale_add' %}">{% translate "Record credit sale" %}</a><a class="button" href="{% url 'debtor_add' %}">{% translate "＋ Add debtor" %}</a></div></div>
-<div class="metrics manager-metrics"><article class="metric"><div class="metric-label">{% translate "Outstanding balance" %}<span class="metric-icon blue">₹</span></div><p class="metric-value">₹ {{ total_due|floatformat:2 }}</p><p class="metric-foot">{% if query %}{% translate "Matching customer accounts" %}{% else %}{% translate "All customer accounts" %}{% endif %}</p></article><article class="metric"><div class="metric-label">{% translate "Customer accounts" %}<span class="metric-icon teal">♙</span></div><p class="metric-value">{{ accounts|length }}</p><p class="metric-foot">{% translate "Including inactive accounts with balances" %}</p></article></div>
-<section class="panel"><div class="panel-heading"><div><h2>{% translate "Customers and balances" %}</h2><p class="muted">{% translate "Open an account to see its running statement or record a repayment." %}</p></div></div><form method="get" class="handover-filter"><div class="field"><label for="debtor-search">{% translate "Search by customer name" %}</label><input id="debtor-search" name="q" value="{{ query }}" type="search"></div><button class="button button-secondary">{% translate "Search" %}</button></form>{% if accounts %}<div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Customer" %}</th><th>{% translate "Phone" %}</th><th>{% translate "Status" %}</th><th>{% translate "Amount owed" %}</th><th>{% translate "Action" %}</th></tr></thead><tbody>{% for account in accounts %}<tr><th><a href="{% url 'debtor_detail' account.pk %}">{{ account.name }} ↗</a></th><td>{{ account.phone|default:'—' }}</td><td><span class="status-tag {% if account.active %}balanced{% else %}pending{% endif %}">{% if account.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}</span></td><td><strong>₹ {{ account.balance|floatformat:2 }}</strong></td><td><a href="{% url 'debtor_payment_add' account.pk %}">{% translate "Record repayment →" %}</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><span class="empty-icon">♙</span><h3>{% if query %}{% translate "No matching customers" %}{% else %}{% translate "Your debtor ledger starts here" %}{% endif %}</h3><p>{% translate "Add your credit customers, then record their fuel credit slips and repayments." %}</p><a href="{% url 'debtor_add' %}">{% translate "Add debtor account →" %}</a></div>{% endif %}</section>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "CUSTOMER CREDIT" %}</p>
+    <h1>{% translate "Debtor accounts" %}</h1>
+    <p class="subheading">{% translate "Track who owes you, credit fuel sales, and repayments." %}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <a class="button button-secondary" href="{% url 'debtor_ageing' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="clock" style="width:15px;height:15px;"></i>
+      {% translate "Ageing analysis" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'credit_sale_add' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="receipt" style="width:15px;height:15px;"></i>
+      {% translate "Record credit sale" %}
+    </a>
+    <a class="button" href="{% url 'debtor_add' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="user-plus" style="width:15px;height:15px;"></i>
+      {% translate "＋ Add debtor" %}
+    </a>
+  </div>
+</div>
+
+<!-- Metrics Cards -->
+<div class="metrics manager-metrics">
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Outstanding balance" %}
+      <span class="metric-icon blue"><i data-lucide="indian-rupee" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">₹ {{ total_due|floatformat:2 }}</p>
+    <p class="metric-foot">{% if query %}{% translate "Matching customer accounts" %}{% else %}{% translate "All customer accounts" %}{% endif %}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Customer accounts" %}
+      <span class="metric-icon teal"><i data-lucide="users" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">{{ accounts|length }}</p>
+    <p class="metric-foot">{% translate "Including inactive accounts with balances" %}</p>
+  </article>
+</div>
+
+<!-- Search & Table Panel -->
+<section class="panel">
+  <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+    <div>
+      <h2>{% translate "Customers and balances" %}</h2>
+      <p class="muted">{% translate "Open an account to see its running statement or record a repayment." %}</p>
+    </div>
+    <form method="get" class="handover-filter" style="margin:0;display:flex;gap:8px;align-items:center;">
+      <div class="field" style="margin:0;">
+        <label for="debtor-search" class="visually-hidden">{% translate "Search by customer name" %}</label>
+        <div style="position:relative;display:flex;align-items:center;">
+          <i data-lucide="search" style="position:absolute;left:10px;width:15px;height:15px;color:var(--text-muted);pointer-events:none;"></i>
+          <input id="debtor-search" name="q" value="{{ query }}" type="search" placeholder="{% translate "Search by customer name" %}" style="padding-left:32px;min-width:220px;height:38px;border-radius:6px;border:1px solid var(--border);font-size:0.875rem;">
+        </div>
+      </div>
+      <button class="button button-secondary" style="height:38px;padding:0 14px;">{% translate "Search" %}</button>
+      {% if query %}
+      <a href="{% url 'debtors' %}" class="button button-secondary" style="height:38px;padding:0 12px;display:inline-flex;align-items:center;">{% translate "Clear" %}</a>
+      {% endif %}
+    </form>
+  </div>
+
+  {% if accounts %}
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Customer" %}</th>
+          <th>{% translate "Phone" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th style="text-align:right;">{% translate "Amount owed" %}</th>
+          <th style="text-align:right;">{% translate "Action" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for account in accounts %}
+        <tr>
+          <th>
+            <a href="{% url 'debtor_detail' account.pk %}" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--primary);">
+              {{ account.name }}
+              <i data-lucide="arrow-up-right" style="width:13px;height:13px;"></i>
+            </a>
+          </th>
+          <td>{{ account.phone|default:'—' }}</td>
+          <td>
+            <span class="status-tag {% if account.active %}balanced{% else %}pending{% endif %}">
+              {% if account.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}
+            </span>
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;">
+            ₹ {{ account.balance|floatformat:2 }}
+          </td>
+          <td style="text-align:right;">
+            <a href="{% url 'debtor_payment_add' account.pk %}" class="button button-secondary" style="padding:4px 10px;font-size:0.8rem;display:inline-flex;align-items:center;gap:4px;">
+              {% translate "Record repayment →" %}
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-icon"><i data-lucide="user-x" style="width:36px;height:36px;"></i></span>
+    <h3>{% if query %}{% translate "No matching customers" %}{% else %}{% translate "Your debtor ledger starts here" %}{% endif %}</h3>
+    <p>{% translate "Add your credit customers, then record their fuel credit slips and repayments." %}</p>
+    <a href="{% url 'debtor_add' %}" class="button" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="user-plus" style="width:15px;height:15px;"></i>
+      {% translate "Add debtor account →" %}
+    </a>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

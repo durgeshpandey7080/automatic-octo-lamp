@@ -1,1 +1,130 @@
-{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}<div class="login-shell"><section class="login-intro"><div class="brand"><span class="brand-mark">{% translate "P" %}<span>•</span></span><span class="brand-name">{{ software_name }}<small>{% translate "STATION WORKSPACE" %}</small></span></div><div><p class="eyebrow">{% translate "EVERY SHIFT. EVERY READING." %}</p><h1>{% translate "Your station." %}<br>{% translate "A clearer picture." %}</h1><p>{% translate "Keep your meter readings, daily prices, and salesperson totals in one place." %}</p><div class="login-stats"><span><strong>08</strong>{% translate "Nozzles" %}</span><span><strong>02</strong>{% translate "Daily shifts" %}</span><span><strong>01</strong>{% translate "Local workspace" %}</span></div></div><small>{% translate "Built for your everyday pump operations." %}</small></section><section class="login-card"><span class="eyebrow">{% translate "WELCOME BACK" %}</span><h2>{% translate "Sign in to Pandey Petrol Pump" %}</h2><p class="muted">{% translate "Choose your organisation after signing in." %}</p><form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label|ui }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<button class="button">{% translate "Sign in →" %}</button></form><div class="login-tip">{% translate "Use your administrator account. Your readings are stored on this computer." %}</div></section></div>{% endblock %}
+{% extends 'pump/base.html' %}
+{% load i18n interface static %}
+
+{% block content %}
+<div class="login-auth-wrapper">
+  <div class="login-auth-card">
+    <!-- Left Hero Column: Station Identity & Forecourt Stats -->
+    <div class="login-auth-hero">
+      <div class="login-brand-header">
+        <div class="login-brand-emblem" alt="Pandey Petrol Pump" aria-label="Pandey Petrol Pump">
+          <svg width="42" height="36" viewBox="0 0 160 115" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M 35 60 L 55 20 C 78 18 95 28 90 50 C 87 68 70 72 52 72" stroke="#2563FF" stroke-width="14" stroke-linecap="round" />
+            <path d="M 75 25 C 105 22 130 38 126 62 C 122 84 100 90 70 90" stroke="#06D6FF" stroke-width="12" stroke-linecap="round" />
+            <path d="M 115 88 L 150 32" stroke="#00E5FF" stroke-width="12" stroke-linecap="round" />
+            <circle cx="56" cy="48" r="6" fill="#F59E0B" />
+          </svg>
+        </div>
+        <div>
+          <span class="login-brand-title">Pandey <span class="cyan-glow">Petrol Pump</span></span>
+          <span class="login-brand-sub">ENTERPRISE FORECOURT MANAGEMENT</span>
+        </div>
+      </div>
+
+      <div class="login-hero-body">
+        <span class="login-badge-eyebrow">
+          <span class="pulse-indicator"></span>
+          {% translate "HPCL FORECOURT INTELLIGENCE" %}
+        </span>
+        <h1>{% translate "Your station." %}<br><span class="cyan-gradient-text">{% translate "A clearer picture." %}</span></h1>
+        <p class="login-hero-desc">
+          {% translate "Real-time synchronization of nozzle meter readings, daily fuel rates, payment collections, and shift reconciliation." %}
+        </p>
+
+        <!-- Forecourt Metric Badges -->
+        <div class="login-stat-strip">
+          <div class="login-stat-pill">
+            <span class="stat-number">08</span>
+            <span class="stat-label">{% translate "Active Nozzles" %}</span>
+          </div>
+          <div class="login-stat-pill">
+            <span class="stat-number">02</span>
+            <span class="stat-label">{% translate "Daily Shifts" %}</span>
+          </div>
+          <div class="login-stat-pill">
+            <span class="stat-number">100%</span>
+            <span class="stat-label">{% translate "Audit Trail" %}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="login-hero-footer">
+        <i data-lucide="shield-check" style="width:16px;height:16px;color:#10B981;"></i>
+        <span>{% translate "Station Operations Portal · Secure Management Access" %}</span>
+      </div>
+    </div>
+
+    <!-- Right Column: Login Form & Credentials -->
+    <div class="login-auth-form-panel">
+      <div class="login-form-header">
+        <span class="eyebrow-accent">{% translate "MANAGEMENT CONSOLE" %}</span>
+        <h2>{% translate "Sign in to Pandey Petrol Pump" %}</h2>
+        <p class="muted">{% translate "Enter your authorized credentials to access station workspace." %}</p>
+      </div>
+
+      <form method="post" class="login-form-fields" id="login-form">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        <div class="auth-field-group">
+          <label for="id_username">{% translate "Username" %}</label>
+          <div class="input-with-icon">
+            <i data-lucide="user" class="input-lead-icon"></i>
+            <input type="text" name="username" autofocus autocapitalize="none" autocomplete="username" maxlength="150" required id="id_username" placeholder="{% translate 'e.g. admin or manager' %}" class="auth-input">
+          </div>
+          {{ form.username.errors }}
+        </div>
+
+        <div class="auth-field-group">
+          <label for="id_password">{% translate "Password" %}</label>
+          <div class="input-with-icon">
+            <i data-lucide="lock" class="input-lead-icon"></i>
+            <input type="password" name="password" autocomplete="current-password" required id="id_password" placeholder="••••••••••••" class="auth-input">
+            <button type="button" class="password-toggle-btn" id="password-toggle-btn" aria-label="Toggle password visibility" title="Show / hide password">
+              <i data-lucide="eye" id="password-toggle-icon" style="width:18px;height:18px;"></i>
+            </button>
+          </div>
+          {{ form.password.errors }}
+        </div>
+
+        <div class="auth-aux-row">
+          <label class="remember-label">
+            <input type="checkbox" name="remember_me" checked class="auth-checkbox">
+            <span>{% translate "Keep me signed in on this station PC" %}</span>
+          </label>
+        </div>
+
+        <button type="submit" class="auth-submit-btn">
+          <span>{% translate "Sign in to Station Console" %}</span>
+          <i data-lucide="arrow-right" style="width:18px;height:18px;"></i>
+        </button>
+      </form>
+
+      <div class="login-security-notice">
+        <i data-lucide="info" style="width:16px;height:16px;color:#00C8FF;flex-shrink:0;margin-top:2px;"></i>
+        <div>
+          <strong>{% translate "Authorized Personnel Only" %}</strong>
+          <p>{% translate "Only managers and station owners can access forecourt registers and reconciliation. All login events are audited." %}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const pwdToggle = document.getElementById('password-toggle-btn');
+  const pwdInput = document.getElementById('id_password');
+  if (pwdToggle && pwdInput) {
+    pwdToggle.addEventListener('click', function() {
+      const isPassword = pwdInput.getAttribute('type') === 'password';
+      pwdInput.setAttribute('type', isPassword ? 'text' : 'password');
+      this.innerHTML = isPassword ? '<i data-lucide="eye-off" style="width:18px;height:18px;"></i>' : '<i data-lucide="eye" style="width:18px;height:18px;"></i>';
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

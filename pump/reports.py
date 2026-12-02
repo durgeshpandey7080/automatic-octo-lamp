@@ -28,7 +28,7 @@ def daily_report(date):
     testing=sum((r.testing_litres for r in readings),ZERO)
     lube_total=sum((s.amount for s in lubes),ZERO)
     totals={field:sum((getattr(h,field) for h in receipts),ZERO) for field in
-        ['cash_received','card','paytm_business','phonepe_business','upi','credit_sales','expenses','expected_sales','expected_cash']}
+        ['cash_received','card','paytm_business','phonepe_business','drivetrack_plus','upi','credit_sales','expenses','expected_sales','expected_cash']}
     totals['shortage']=sum((-h.variance for h in receipts if h.variance<0),ZERO)
     totals['excess']=sum((h.variance for h in receipts if h.variance>0),ZERO)
     expense_sources=[{'name':name,'amount':sum((e.amount for e in expenses if e.source==code),ZERO)} for code,name in Expense.SOURCES]

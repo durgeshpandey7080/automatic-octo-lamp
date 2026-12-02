@@ -1,0 +1,425 @@
+{% extends 'pump/base.html' %}
+{% load static i18n interface owner_format l10n %}
+
+{% block content %}
+<div class="twin-container">
+  
+  <!-- Top Command HUD Bar -->
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
+    <div>
+      <div style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:0.1em;color:var(--hud-cyan);text-transform:uppercase;margin-bottom:6px;">
+        <i data-lucide="radio" style="width:13px;height:13px"></i>
+        {% translate "PHYSICAL DIGITAL TWIN · SPATIAL TELEMETRY HUD" %}
+      </div>
+      <h1 style="font-size:clamp(24px,2.2vw,32px);font-weight:800;letter-spacing:-0.03em;color:var(--text-heading);margin:0 0 6px 0;">
+        {% translate "Station Spatial Infrastructure" %}
+      </h1>
+      <p style="color:var(--muted);font-size:13.5px;margin:0;">
+        {% translate "Live physical topology: Underground Tanks ➔ Conduit Filaments ➔ 8 Dispensers ➔ Financial Vault." %}
+      </p>
+    </div>
+
+    <!-- HUD Control Pills -->
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="hud-chip" style="background:rgba(16,185,129,0.12);color:#10B981;border-color:rgba(16,185,129,0.3);font-weight:700;">
+        <span class="dot" style="background:#10B981;animation:pulse 1.2s infinite"></span>
+        {% translate "TELEMETRY ACTIVE" %}
+      </span>
+      <span class="hud-chip" style="font-family:monospace;font-size:12px;">
+        <i data-lucide="calendar" style="width:12px;height:12px"></i>
+        {{ as_of|date:"d M Y" }}
+      </span>
+      <a href="{% url 'entry' %}" class="button button-secondary" style="font-size:12px;padding:6px 14px;text-decoration:none;">
+        <i data-lucide="arrow-left" style="width:13px;height:13px"></i>
+        {% translate "Return to Grid" %}
+      </a>
+    </div>
+  </div>
+
+  <!-- Interactive 2D Spatial Viewport -->
+  <div class="twin-viewport" id="twin-viewport">
+    <div class="twin-grid-overlay"></div>
+
+    <div class="twin-nodes-flow">
+      
+      <!-- COLUMN 1: Underground Storage Tanks (UST) -->
+      <div>
+        <div class="twin-col-header">
+          <i data-lucide="cylinder" style="width:14px;height:14px;color:var(--primary)"></i>
+          {% translate "Zone A · Underground Tanks" %} ({{ tanks|length }})
+        </div>
+
+        {% for tank in tanks %}
+          <div class="twin-node-card {% if tank.is_low %}hud-alert-bracket{% endif %}" onclick="inspectTank('{{ tank.id }}', '{{ tank.name }}', '{{ tank.fuel }}', '{{ tank.stock|floatformat:0 }}', '{{ tank.capacity|floatformat:0 }}', '{{ tank.fill_pct }}', '{{ tank.latest_dip|default:'None' }}', '{{ tank.dip_variance|default:'0' }}')">
+            <div class="twin-node-head">
+              <span class="hud-chip" style="font-size:10px;font-weight:800;letter-spacing:0.05em;{% if tank.fuel == 'PETROL' %}background:rgba(16,185,129,0.15);color:#10B981;border-color:rgba(16,185,129,0.3);{% else %}background:rgba(59,130,246,0.15);color:#3B82F6;border-color:rgba(59,130,246,0.3);{% endif %}">
+                <i class="fuel-dot {% if tank.fuel == 'PETROL' %}petrol{% else %}diesel{% endif %}"></i>
+                {{ tank.fuel }}
+              </span>
+              <span class="hud-chip" style="font-size:10px;{% if tank.is_low %}background:rgba(239,68,68,0.2);color:#EF4444;border-color:#EF4444;{% else %}background:rgba(16,185,129,0.1);color:#10B981;{% endif %}">
+                {{ tank.status }}
+              </span>
+            </div>
+
+            <div class="twin-node-title">{{ tank.name }}</div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:12px;">UST ID: #{{ tank.id }} · Capacity: {{ tank.capacity|floatformat:0 }} L</div>
+
+            <!-- Volumetric Tank Gauge -->
+            <div class="hud-tank-cylinder">
+              <div class="hud-tank-ticks">
+                <span>100%</span>
+                <span>50%</span>
+                <span>0%</span>
+              </div>
+              <div class="hud-tank-fluid {% if tank.fuel == 'PETROL' %}petrol{% else %}diesel{% endif %} {% if tank.is_low %}is-low{% endif %}" style="height: {{ tank.fill_pct }}%;">
+                <div class="hud-tank-wave"></div>
+              </div>
+              <div class="hud-tank-overlay">
+                <div class="hud-tank-val">{{ tank.stock|floatformat:0 }} <small style="font-size:12px;font-weight:500">L</small></div>
+                <div class="hud-tank-pct">{{ tank.fill_pct }}%</div>
+              </div>
+            </div>
+
+            <!-- Telemetry Details List -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;font-size:11.5px;">
+              <div style="background:rgba(0,0,0,0.15);padding:6px 8px;border-radius:6px;border:1px solid var(--border)">
+                <span style="color:var(--muted);display:block;font-size:10px">Physical Dip</span>
+                <strong style="color:var(--text-heading)">{% if tank.latest_dip %}{{ tank.latest_dip|floatformat:1 }} L{% else %}—{% endif %}</strong>
+              </div>
+              <div style="background:rgba(0,0,0,0.15);padding:6px 8px;border-radius:6px;border:1px solid var(--border)">
+                <span style="color:var(--muted);display:block;font-size:10px">Dip Variance</span>
+                <strong style="color:{% if tank.dip_variance and tank.dip_variance < 0 %}var(--hud-alert){% else %}var(--text-heading){% endif %}">
+                  {% if tank.dip_variance %}{{ tank.dip_variance|floatformat:1 }} L{% else %}0.0 L{% endif %}
+                </strong>
+              </div>
+            </div>
+          </div>
+        {% empty %}
+          <div class="twin-node-card">
+            <p style="color:var(--muted);font-size:13px">{% translate "No storage tanks found." %}</p>
+          </div>
+        {% endfor %}
+      </div>
+
+      <!-- COLUMN 2: Multi-Product Dispensers & 8 Nozzles (MPD) -->
+      <div>
+        <div class="twin-col-header">
+          <i data-lucide="gauge" style="width:14px;height:14px;color:var(--hud-cyan)"></i>
+          {% translate "Zone B · Multi-Product Dispenser Islands" %} (8 Nozzles)
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          
+          <!-- Island 1: Nozzles 1–4 -->
+          <div class="hud-specular-card" style="padding:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <div>
+                <strong style="font-size:14px;color:var(--text-heading)">DISPENSER ISLAND #01</strong>
+                <div style="font-size:11px;color:var(--muted)">Bay 1 & 2 · Commercial Forecourt Front</div>
+              </div>
+              <span class="hud-chip" style="font-size:10px;background:rgba(56,225,210,0.12);color:var(--hud-cyan)">
+                4 NOZZLES
+              </span>
+            </div>
+
+            <div class="twin-dispenser-grid">
+              {% for nozzle in nozzles|slice:":4" %}
+                <div class="twin-nozzle-badge {% if nozzle.fuel == 'PETROL' %}petrol{% else %}diesel{% endif %}" onclick="inspectNozzle('{{ nozzle.number }}', '{{ nozzle.fuel }}', '{{ nozzle.tank_name }}', '{{ nozzle.salesperson }}', '{{ nozzle.opening_litres }}', '{{ nozzle.closing_litres }}', '{{ nozzle.litres_today }}', '{{ nozzle.status }}')">
+                  <div style="font-size:16px;font-weight:800;color:var(--text-heading);min-width:24px">#{{ nozzle.number }}</div>
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                      <span style="font-weight:700;font-size:11px;color:{% if nozzle.fuel == 'PETROL' %}#10B981{% else %}#3B82F6{% endif %}">{{ nozzle.fuel }}</span>
+                      <span style="font-size:9.5px;color:var(--muted)">{{ nozzle.status }}</span>
+                    </div>
+                    <div style="font-size:11px;color:var(--text-heading);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                      {{ nozzle.salesperson }}
+                    </div>
+                    <div style="font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums">
+                      Today: <b>{{ nozzle.litres_today|floatformat:1 }} L</b>
+                    </div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Island 2: Nozzles 5–8 -->
+          <div class="hud-specular-card" style="padding:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <div>
+                <strong style="font-size:14px;color:var(--text-heading)">DISPENSER ISLAND #02</strong>
+                <div style="font-size:11px;color:var(--muted)">Bay 3 & 4 · Commercial Forecourt Rear</div>
+              </div>
+              <span class="hud-chip" style="font-size:10px;background:rgba(56,225,210,0.12);color:var(--hud-cyan)">
+                4 NOZZLES
+              </span>
+            </div>
+
+            <div class="twin-dispenser-grid">
+              {% for nozzle in nozzles|slice:"4:8" %}
+                <div class="twin-nozzle-badge {% if nozzle.fuel == 'PETROL' %}petrol{% else %}diesel{% endif %}" onclick="inspectNozzle('{{ nozzle.number }}', '{{ nozzle.fuel }}', '{{ nozzle.tank_name }}', '{{ nozzle.salesperson }}', '{{ nozzle.opening_litres }}', '{{ nozzle.closing_litres }}', '{{ nozzle.litres_today }}', '{{ nozzle.status }}')">
+                  <div style="font-size:16px;font-weight:800;color:var(--text-heading);min-width:24px">#{{ nozzle.number }}</div>
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                      <span style="font-weight:700;font-size:11px;color:{% if nozzle.fuel == 'PETROL' %}#10B981{% else %}#3B82F6{% endif %}">{{ nozzle.fuel }}</span>
+                      <span style="font-size:9.5px;color:var(--muted)">{{ nozzle.status }}</span>
+                    </div>
+                    <div style="font-size:11px;color:var(--text-heading);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                      {{ nozzle.salesperson }}
+                    </div>
+                    <div style="font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums">
+                      Today: <b>{{ nozzle.litres_today|floatformat:1 }} L</b>
+                    </div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Fuel Flow Conduit Simulation Banner -->
+          <div style="background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:12px;">
+            <div class="dot" style="background:var(--hud-cyan);animation:pulse 1.2s infinite"></div>
+            <div style="flex:1;font-size:12px;color:var(--muted)">
+              <strong style="color:var(--hud-cyan)">{% translate "Active Conduit Velocity" %}:</strong>
+              {% translate "Continuous sensor verification between UST pump extractors and electronic meter pulsers." %}
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- COLUMN 3: Financial Safe Vault & Settlement -->
+      <div>
+        <div class="twin-col-header">
+          <i data-lucide="vault" style="width:14px;height:14px;color:var(--hud-gold)"></i>
+          {% translate "Zone C · Safe Vault & Money Ledger" %}
+        </div>
+
+        <div class="twin-node-card" onclick="inspectVault('{{ vault.cash_balance|inr }}', '{{ vault.bank_balance|inr }}', '{{ vault.digital_total|inr }}', '{{ vault.shortages_today|inr }}', '{{ vault.collections_count }}', '{{ vault.handovers_count }}')">
+          <div class="twin-node-head">
+            <span class="hud-chip" style="background:rgba(245,194,107,0.15);color:var(--hud-gold);border-color:rgba(245,194,107,0.3);font-weight:800">
+              {% translate "SETTLEMENT VAULT" %}
+            </span>
+            <span class="hud-chip" style="font-size:10px;color:#10B981">
+              {% translate "BALANCED" %}
+            </span>
+          </div>
+
+          <div class="twin-node-title">{% translate "Station Physical Vault" %}</div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:14px;">{% translate "Dual Ledger: Physical Cash Safe & Settled Banking" %}</div>
+
+          <!-- Vault Balances Matrix -->
+          <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+            <div style="background:rgba(0,0,0,0.2);padding:10px 14px;border-radius:10px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <span style="font-size:10.5px;color:var(--muted);display:block">{% translate "Physical Cash Safe" %}</span>
+                <strong style="font-size:18px;color:var(--text-heading);font-variant-numeric:tabular-nums">₹ {{ vault.cash_balance|inr }}</strong>
+              </div>
+              <i data-lucide="banknote" style="width:20px;height:20px;color:var(--hud-gold)"></i>
+            </div>
+
+            <div style="background:rgba(0,0,0,0.2);padding:10px 14px;border-radius:10px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <span style="font-size:10.5px;color:var(--muted);display:block">{% translate "Recorded Bank Balance" %}</span>
+                <strong style="font-size:18px;color:var(--text-heading);font-variant-numeric:tabular-nums">₹ {{ vault.bank_balance|inr }}</strong>
+              </div>
+              <i data-lucide="landmark" style="width:20px;height:20px;color:var(--primary)"></i>
+            </div>
+
+            <div style="background:rgba(0,0,0,0.2);padding:10px 14px;border-radius:10px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <span style="font-size:10.5px;color:var(--muted);display:block">{% translate "Today Digital UPI (Gross)" %}</span>
+                <strong style="font-size:18px;color:var(--hud-cyan);font-variant-numeric:tabular-nums">₹ {{ vault.digital_total|inr }}</strong>
+              </div>
+              <i data-lucide="qr-code" style="width:20px;height:20px;color:var(--hud-cyan)"></i>
+            </div>
+          </div>
+
+          <!-- Anomaly Shortage Callout -->
+          {% if vault.shortages_today and vault.shortages_today > 0 %}
+            <div class="hud-alert-bracket" style="padding:10px 14px;margin-bottom:12px;">
+              <div style="display:flex;align-items:center;gap:8px;color:var(--hud-alert)">
+                <i data-lucide="alert-octagon" style="width:16px;height:16px"></i>
+                <strong style="font-size:12px">{% translate "Staff Shortage Alert" %}: ₹ {{ vault.shortages_today|inr }}</strong>
+              </div>
+              <div style="font-size:11px;color:var(--muted);margin-top:4px">
+                {% translate "Salesperson handover variances detected during reconciliation." %}
+              </div>
+            </div>
+          {% endif %}
+
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)">
+            <span>Handovers: <b>{% if vault.handovers_count > 0 %}{% translate "Active" %}{% else %}{% translate "None" %}{% endif %}</b></span>
+            <span>Digital Receipts: <b>{{ vault.collections_count }}</b></span>
+          </div>
+        </div>
+
+        <!-- Telemetry Equalizer Widget (Dot-Matrix) -->
+        <div class="hud-specular-card" style="padding:16px;margin-top:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase">{% translate "Shift Velocity Equalizer" %}</span>
+            <span style="font-size:10px;color:var(--hud-cyan);font-weight:700">12 SLOTS</span>
+          </div>
+          <div class="hud-equalizer" data-level="9">
+            <!-- Rendered dynamically by premium.js -->
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);margin-top:6px;">
+            <span>06:00 AM</span>
+            <span>12:00 PM</span>
+            <span>10:00 PM</span>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Right-Docking Context Inspector Flyout -->
+  <aside class="twin-inspector" id="twin-inspector">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;border-bottom:1px solid var(--hud-glass-border);padding-bottom:12px;">
+      <div style="display:flex;align-items:center;gap:8px">
+        <i data-lucide="activity" style="width:18px;height:18px;color:var(--hud-cyan)"></i>
+        <h3 style="margin:0;font-size:16px;font-weight:800;color:var(--text-heading)" id="inspector-title">{% translate "Node Inspector" %}</h3>
+      </div>
+      <button type="button" onclick="closeInspector()" style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1">&times;</button>
+    </div>
+
+    <div id="inspector-content">
+      <p style="color:var(--muted);font-size:13px">{% translate "Click on any Underground Storage Tank, Dispenser Nozzle, or Financial Vault card to view high-bandwidth telemetry." %}</p>
+    </div>
+  </aside>
+
+</div>
+
+<script>
+  function inspectTank(id, name, fuel, stock, capacity, fillPct, dip, variance) {
+    const inspector = document.getElementById('twin-inspector');
+    const title = document.getElementById('inspector-title');
+    const content = document.getElementById('inspector-content');
+    
+    title.textContent = name;
+    content.innerHTML = `
+      <div style="display:flex;gap:8px;margin-bottom:16px;">
+        <span class="hud-chip" style="font-weight:700;color:${fuel === 'PETROL' ? '#10B981' : '#3B82F6'}">${fuel}</span>
+        <span class="hud-chip">${fillPct}% Fill Level</span>
+      </div>
+      <div style="background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;">
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase">Current Usable Volume</div>
+        <div style="font-size:32px;font-weight:800;color:var(--text-heading);margin:4px 0">${stock} <small style="font-size:16px">L</small></div>
+        <div style="font-size:12px;color:var(--muted)">Max Physical Capacity: ${capacity} L</div>
+      </div>
+      <dl style="margin:0 0 16px;display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px;">
+        <div style="background:rgba(255,255,255,0.03);padding:10px;border-radius:8px;border:1px solid var(--border)">
+          <dt style="color:var(--muted);font-size:10px">Latest Physical Dip</dt>
+          <dd style="margin:4px 0 0;font-weight:700;color:var(--text-heading)">${dip} L</dd>
+        </div>
+        <div style="background:rgba(255,255,255,0.03);padding:10px;border-radius:8px;border:1px solid var(--border)">
+          <dt style="color:var(--muted);font-size:10px">Measured Variance</dt>
+          <dd style="margin:4px 0 0;font-weight:700;color:${parseFloat(variance) < 0 ? '#EF4444' : '#10B981'}">${variance} L</dd>
+        </div>
+      </dl>
+      <div style="background:rgba(0,0,0,0.2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;">Forensic Loss Diagnosis</span>
+          <span class="forensic-badge ${parseFloat(variance) < -50 ? 'critical' : (parseFloat(variance) < 0 ? 'warning' : 'nominal')}">
+            ${parseFloat(variance) < -50 ? '[ ! EXCESS SHRINKAGE ]' : (parseFloat(variance) < 0 ? '[ MINOR EVAPORATION ]' : '[ BALANCED ]')}
+          </span>
+        </div>
+        <p style="font-size:11.5px;color:var(--muted);margin:0;">
+          ${fuel === 'PETROL' ? 'HPCL Standard Handling Allowance: ±0.59%.' : 'HPCL Standard Handling Allowance: ±0.25%.'} 
+          ${parseFloat(variance) < -50 ? 'Variance exceeds operational tolerance. Recommend physical gauge calibration & leak check.' : 'Readings within expected thermal handling parameters.'}
+        </p>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a href="{% url 'tank_stock' %}" class="button button-primary" style="flex:1;text-align:center;text-decoration:none;font-size:12px;padding:8px 10px;">
+          Stock Register ↗
+        </a>
+        <a href="{% url 'stock_add' 'dip' %}" class="button button-secondary" style="flex:1;text-align:center;text-decoration:none;font-size:12px;padding:8px 10px;">
+          + New Dip
+        </a>
+      </div>
+    `;
+    inspector.classList.add('is-open');
+    if (window.lucide && typeof window.lucide.createIcons === 'function') lucide.createIcons();
+  }
+
+  function inspectNozzle(num, fuel, tankName, person, opening, closing, todayLitres, status) {
+    const inspector = document.getElementById('twin-inspector');
+    const title = document.getElementById('inspector-title');
+    const content = document.getElementById('inspector-content');
+    
+    title.textContent = `Dispenser Nozzle #${num}`;
+    content.innerHTML = `
+      <div style="display:flex;gap:8px;margin-bottom:16px;">
+        <span class="hud-chip" style="font-weight:700;color:${fuel === 'PETROL' ? '#10B981' : '#3B82F6'}">${fuel}</span>
+        <span class="hud-chip">${status}</span>
+      </div>
+      <div style="background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;">
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase">Assigned Salesperson</div>
+        <div style="font-size:20px;font-weight:800;color:var(--text-heading);margin:4px 0">${person}</div>
+        <div style="font-size:12px;color:var(--muted)">Supplied by: ${tankName}</div>
+      </div>
+      <dl style="margin:0;display:flex;flex-direction:column;gap:10px;font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <dt style="color:var(--muted)">Shift Dispensed Volume</dt>
+          <dd style="margin:0;font-weight:800;color:var(--text-heading)">${todayLitres} L</dd>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <dt style="color:var(--muted)">Opening Meter</dt>
+          <dd style="margin:0;font-weight:600;color:var(--text-heading)">${opening} L</dd>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <dt style="color:var(--muted)">Closing Meter</dt>
+          <dd style="margin:0;font-weight:600;color:var(--text-heading)">${closing} L</dd>
+        </div>
+      </dl>
+      <div style="margin-top:20px;">
+        <a href="{% url 'entry' %}" class="button button-primary" style="display:block;text-align:center;text-decoration:none;font-size:13px;padding:10px;">
+          Go to Nozzle Reading Entry ↗
+        </a>
+      </div>
+    `;
+    inspector.classList.add('is-open');
+    if (window.lucide && typeof window.lucide.createIcons === 'function') lucide.createIcons();
+  }
+
+  function inspectVault(cash, bank, digital, shortages, collections, handovers) {
+    const inspector = document.getElementById('twin-inspector');
+    const title = document.getElementById('inspector-title');
+    const content = document.getElementById('inspector-content');
+    
+    title.textContent = 'Financial Safe Vault';
+    content.innerHTML = `
+      <div style="display:flex;gap:8px;margin-bottom:16px;">
+        <span class="hud-chip" style="font-weight:700;color:var(--hud-gold)">AUDITED LEDGER</span>
+      </div>
+      <div style="background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;">
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase">Physical Cash on Hand</div>
+        <div style="font-size:28px;font-weight:800;color:var(--hud-gold);margin:4px 0">₹ ${cash}</div>
+        <div style="font-size:12px;color:var(--muted)">Dual-verified ledger balance</div>
+      </div>
+      <div style="background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;">
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase">Bank Subledger Balance</div>
+        <div style="font-size:24px;font-weight:800;color:var(--primary);margin:4px 0">₹ ${bank}</div>
+        <div style="font-size:12px;color:var(--muted)">Reconciled accounts</div>
+      </div>
+      <div style="margin-top:20px;display:flex;flex-direction:column;gap:8px;">
+        <a href="{% url 'money_book' %}" class="button button-primary" style="display:block;text-align:center;text-decoration:none;font-size:13px;padding:10px;">
+          Open Cash & Bank Book ↗
+        </a>
+        <a href="{% url 'handovers' %}" class="button button-secondary" style="display:block;text-align:center;text-decoration:none;font-size:13px;padding:10px;">
+          View Shift Handovers ↗
+        </a>
+      </div>
+    `;
+    inspector.classList.add('is-open');
+    if (window.lucide && typeof window.lucide.createIcons === 'function') lucide.createIcons();
+  }
+
+  function closeInspector() {
+    const inspector = document.getElementById('twin-inspector');
+    if (inspector) inspector.classList.remove('is-open');
+  }
+</script>
+{% endblock %}

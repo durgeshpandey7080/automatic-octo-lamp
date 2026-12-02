@@ -1,0 +1,332 @@
+{% extends 'pump/base.html' %}{% load i18n %}{% block content %}
+<div class="page-heading">
+  <div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="badge" style="background:#F59E0B;color:#050D18;font-weight:700;padding:3px 8px;border-radius:4px;font-size:0.75rem;">ADMIN ONLY</span>
+      <p class="eyebrow" style="color:#F59E0B;margin:0;">{% translate "STATION MASTER CONTROL ROOM" %}</p>
+    </div>
+    <h1 style="margin-top:6px;">{% translate "In-App Administration & Record Correction Console" %}</h1>
+    <p class="subheading">{% translate "Directly edit or delete forecourt records, shift handovers, debtor slips, and expenses with instant synchronization and audit logging." %}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;align-items:center;">
+    <a class="button button-secondary" href="{% url 'admin:index' %}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="external-link" style="width:15px;height:15px;"></i>
+      {% translate "Open Django Admin" %}
+    </a>
+  </div>
+</div>
+
+<!-- Quick Stats Navigation Tabs -->
+<div class="tabs-header" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;border-bottom:1px solid var(--border);padding-bottom:12px;">
+  <a href="?tab=handovers" class="tab-pill {% if tab == 'handovers' %}active{% endif %}" style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:6px;font-weight:600;text-decoration:none;{% if tab == 'handovers' %}background:#F59E0B;color:#050D18;{% else %}background:var(--subtle);color:var(--text-main);{% endif %}">
+    <i data-lucide="receipt" style="width:16px;height:16px;"></i>
+    {% translate "Handovers" %}
+  </a>
+  <a href="?tab=debtors" class="tab-pill {% if tab == 'debtors' %}active{% endif %}" style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:6px;font-weight:600;text-decoration:none;{% if tab == 'debtors' %}background:#F59E0B;color:#050D18;{% else %}background:var(--subtle);color:var(--text-main);{% endif %}">
+    <i data-lucide="users" style="width:16px;height:16px;"></i>
+    {% translate "Debtor / Credit Sales" %} ({{ counts.debtors }})
+  </a>
+  <a href="?tab=readings" class="tab-pill {% if tab == 'readings' %}active{% endif %}" style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:6px;font-weight:600;text-decoration:none;{% if tab == 'readings' %}background:#F59E0B;color:#050D18;{% else %}background:var(--subtle);color:var(--text-main);{% endif %}">
+    <i data-lucide="gauge" style="width:16px;height:16px;"></i>
+    {% translate "Meter Readings" %} ({{ counts.readings }})
+  </a>
+  <a href="?tab=expenses" class="tab-pill {% if tab == 'expenses' %}active{% endif %}" style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:6px;font-weight:600;text-decoration:none;{% if tab == 'expenses' %}background:#F59E0B;color:#050D18;{% else %}background:var(--subtle);color:var(--text-main);{% endif %}">
+    <i data-lucide="credit-card" style="width:16px;height:16px;"></i>
+    {% translate "Expenses" %} ({{ counts.expenses }})
+  </a>
+  <a href="?tab=collections" class="tab-pill {% if tab == 'collections' %}active{% endif %}" style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:6px;font-weight:600;text-decoration:none;{% if tab == 'collections' %}background:#F59E0B;color:#050D18;{% else %}background:var(--subtle);color:var(--text-main);{% endif %}">
+    <i data-lucide="smartphone" style="width:16px;height:16px;"></i>
+    {% translate "Digital Collections" %} ({{ counts.collections }})
+  </a>
+  <a href="?tab=audit" class="tab-pill {% if tab == 'audit' %}active{% endif %}" style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:6px;font-weight:600;text-decoration:none;{% if tab == 'audit' %}background:#F59E0B;color:#050D18;{% else %}background:var(--subtle);color:var(--text-main);{% endif %}">
+    <i data-lucide="history" style="width:16px;height:16px;"></i>
+    {% translate "Audit Trail" %} ({{ counts.audit }})
+  </a>
+</div>
+
+<!-- Search & Filter Bar -->
+<form method="get" class="search-bar-wrap" style="display:flex;gap:10px;margin-bottom:20px;">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <input type="text" name="q" value="{{ q }}" placeholder="{% translate 'Search by bill, reference, salesperson, customer, voucher...' %}" class="form-input" style="flex:1;max-width:450px;">
+  <button type="submit" class="button button-secondary" style="display:inline-flex;align-items:center;gap:6px;">
+    <i data-lucide="search" style="width:15px;height:15px;"></i>
+    {% translate "Filter Records" %}
+  </button>
+  {% if q %}
+  <a href="?tab={{ tab }}" class="button button-secondary">{% translate "Clear" %}</a>
+  {% endif %}
+</form>
+
+<section class="panel">
+  <!-- TAB 1: HANDOVERS -->
+  {% if tab == 'handovers' %}
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Cash Handovers" %}</h2>
+      <p class="muted">{% translate "Edit collections, Drive Track Plus, and cash submitted, or delete duplicate handovers." %}</p>
+    </div>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Receipt #" %}</th>
+          <th>{% translate "Shift" %}</th>
+          <th>{% translate "Salesperson" %}</th>
+          <th>{% translate "Submitted to" %}</th>
+          <th style="text-align:right;">{% translate "Net Sales" %}</th>
+          <th style="text-align:right;">{% translate "Cash Rcvd" %}</th>
+          <th style="text-align:right;">{% translate "Drive Track" %}</th>
+          <th style="text-align:right;">{% translate "Card / UPI" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th style="text-align:center;">{% translate "Admin Actions" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ho in handovers %}
+        <tr>
+          <td><a href="{% url 'handover_detail' ho.shift_id ho.salesperson_id %}" style="font-weight:600;color:var(--primary);">#{{ ho.number|default:ho.pk }}</a></td>
+          <td>{{ ho.shift }}</td>
+          <td><strong>{{ ho.salesperson.name }}</strong></td>
+          <td>{{ ho.submitted_to.name }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">₹ {{ ho.expected_sales|floatformat:2 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--success);font-weight:600;">₹ {{ ho.cash_received|floatformat:2 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--primary);font-weight:600;">₹ {{ ho.drivetrack_plus|floatformat:2 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">₹ {{ ho.card|add:ho.total_upi|floatformat:2 }}</td>
+          <td><span class="status-tag {% if ho.status == 'Balanced' %}success{% else %}danger{% endif %}">{{ ho.status }}</span></td>
+          <td style="text-align:center;white-space:nowrap;">
+            <a href="{% url 'admin_handover_edit' ho.pk %}" class="button button-secondary" style="padding:4px 8px;font-size:0.8rem;margin-right:4px;">✏️ {% translate "Edit" %}</a>
+            <a href="{% url 'admin_handover_delete' ho.pk %}" class="button button-danger" style="padding:4px 8px;font-size:0.8rem;">🗑️ {% translate "Delete" %}</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" style="text-align:center;padding:20px;color:var(--text-muted);">{% translate "No handover records found." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- TAB 2: DEBTORS -->
+  {% elif tab == 'debtors' %}
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Debtor Fuel Sales & Repayments" %}</h2>
+      <p class="muted">{% translate "Edit customer credit sales, rates, quantities, vehicle numbers, or delete incorrect slips." %}</p>
+    </div>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Reference" %}</th>
+          <th>{% translate "Date" %}</th>
+          <th>{% translate "Customer" %}</th>
+          <th>{% translate "Type" %}</th>
+          <th>{% translate "Vehicle" %}</th>
+          <th style="text-align:right;">{% translate "Litres" %}</th>
+          <th style="text-align:right;">{% translate "Rate" %}</th>
+          <th style="text-align:right;">{% translate "Amount" %}</th>
+          <th style="text-align:center;">{% translate "Admin Actions" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tx in debtors %}
+        <tr>
+          <td><code>{{ tx.reference }}</code></td>
+          <td>{{ tx.date|date:"d M Y" }}</td>
+          <td><a href="{% url 'debtor_detail' tx.debtor_id %}" style="font-weight:600;color:var(--primary);">{{ tx.debtor.name }}</a></td>
+          <td><span class="status-tag {% if tx.kind == 'SALE' %}warning{% else %}success{% endif %}">{{ tx.get_kind_display }}</span></td>
+          <td>{{ tx.vehicle_number|default:"-" }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{% if tx.quantity %}{{ tx.quantity|floatformat:3 }} L{% else %}-{% endif %}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{% if tx.saved_rate %}₹ {{ tx.saved_rate|floatformat:2 }}{% else %}-{% endif %}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">₹ {{ tx.amount|floatformat:2 }}</td>
+          <td style="text-align:center;white-space:nowrap;">
+            <a href="{% url 'admin_debtor_transaction_edit' tx.pk %}" class="button button-secondary" style="padding:4px 8px;font-size:0.8rem;margin-right:4px;">✏️ {% translate "Edit" %}</a>
+            <a href="{% url 'admin_debtor_transaction_delete' tx.pk %}" class="button button-danger" style="padding:4px 8px;font-size:0.8rem;">🗑️ {% translate "Delete" %}</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" style="text-align:center;padding:20px;color:var(--text-muted);">{% translate "No debtor transaction records found." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- TAB 3: READINGS -->
+  {% elif tab == 'readings' %}
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Nozzle Meter Readings" %}</h2>
+      <p class="muted">{% translate "Correct opening/closing meter readings, testing litres, or assigned forecourt salespersons." %}</p>
+    </div>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Shift" %}</th>
+          <th>{% translate "Nozzle / Fuel" %}</th>
+          <th>{% translate "Salesperson" %}</th>
+          <th style="text-align:right;">{% translate "Opening (L)" %}</th>
+          <th style="text-align:right;">{% translate "Closing (L)" %}</th>
+          <th style="text-align:right;">{% translate "Testing (L)" %}</th>
+          <th style="text-align:right;">{% translate "Sales (L)" %}</th>
+          <th style="text-align:right;">{% translate "Rate (₹/L)" %}</th>
+          <th style="text-align:right;">{% translate "Amount" %}</th>
+          <th style="text-align:center;">{% translate "Admin Actions" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in readings %}
+        <tr>
+          <td>{{ r.shift }}</td>
+          <td><strong>Nozzle {{ r.nozzle.number }}</strong> ({{ r.nozzle.tank.get_fuel_display }})</td>
+          <td>{{ r.salesperson.name }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ r.opening_litres|floatformat:3 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ r.closing_litres|floatformat:3 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ r.testing_litres|floatformat:3 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:var(--primary);">{{ r.litres_sold|floatformat:3 }} L</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">₹ {{ r.unit_price|floatformat:2 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">₹ {{ r.expected_amount|floatformat:2 }}</td>
+          <td style="text-align:center;white-space:nowrap;">
+            <a href="{% url 'admin_reading_edit' r.pk %}" class="button button-secondary" style="padding:4px 8px;font-size:0.8rem;">✏️ {% translate "Edit Reading" %}</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" style="text-align:center;padding:20px;color:var(--text-muted);">{% translate "No meter readings found." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- TAB 4: EXPENSES -->
+  {% elif tab == 'expenses' %}
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Station & Shift Expenses" %}</h2>
+      <p class="muted">{% translate "Edit voucher numbers, amounts, categories, or delete cancelled expenses." %}</p>
+    </div>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Voucher" %}</th>
+          <th>{% translate "Date" %}</th>
+          <th>{% translate "Category" %}</th>
+          <th>{% translate "Source" %}</th>
+          <th>{% translate "Description" %}</th>
+          <th style="text-align:right;">{% translate "Amount" %}</th>
+          <th style="text-align:center;">{% translate "Admin Actions" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for exp in expenses %}
+        <tr>
+          <td><code>{{ exp.voucher }}</code></td>
+          <td>{{ exp.date|date:"d M Y" }}</td>
+          <td>{{ exp.get_category_display }}</td>
+          <td><span class="status-tag {% if exp.source == 'SHIFT_CASH' %}warning{% else %}info{% endif %}">{{ exp.get_source_display }}</span></td>
+          <td>{{ exp.description }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--danger);font-weight:600;">₹ {{ exp.amount|floatformat:2 }}</td>
+          <td style="text-align:center;white-space:nowrap;">
+            <a href="{% url 'admin_expense_edit' exp.pk %}" class="button button-secondary" style="padding:4px 8px;font-size:0.8rem;margin-right:4px;">✏️ {% translate "Edit" %}</a>
+            <a href="{% url 'admin_expense_delete' exp.pk %}" class="button button-danger" style="padding:4px 8px;font-size:0.8rem;">🗑️ {% translate "Delete" %}</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-muted);">{% translate "No expense records found." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- TAB 5: DIGITAL COLLECTIONS -->
+  {% elif tab == 'collections' %}
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Digital Collections" %}</h2>
+      <p class="muted">{% translate "Manage Card POS, Drive Track Plus, Paytm, and PhonePe electronic collection records." %}</p>
+    </div>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Reference" %}</th>
+          <th>{% translate "Shift" %}</th>
+          <th>{% translate "Method" %}</th>
+          <th>{% translate "Salesperson" %}</th>
+          <th>{% translate "Terminal" %}</th>
+          <th style="text-align:right;">{% translate "Amount" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th style="text-align:center;">{% translate "Admin Actions" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for dc in collections %}
+        <tr>
+          <td><code>{{ dc.reference }}</code></td>
+          <td>{{ dc.shift }}</td>
+          <td><span class="status-tag success">{% if dc.method == 'DRIVETRACK' %}Drive Track Plus{% else %}{{ dc.get_method_display }}{% endif %}</span></td>
+          <td>{{ dc.salesperson.name }}</td>
+          <td>{{ dc.terminal|default:"-" }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:var(--primary);">₹ {{ dc.amount|floatformat:2 }}</td>
+          <td>{% if dc.voided %}<span class="status-tag danger">Voided</span>{% else %}<span class="status-tag success">Active</span>{% endif %}</td>
+          <td style="text-align:center;white-space:nowrap;">
+            <a href="{% url 'admin_digital_collection_edit' dc.pk %}" class="button button-secondary" style="padding:4px 8px;font-size:0.8rem;margin-right:4px;">✏️ {% translate "Edit" %}</a>
+            <a href="{% url 'admin_digital_collection_delete' dc.pk %}" class="button button-danger" style="padding:4px 8px;font-size:0.8rem;">🗑️ {% translate "Delete" %}</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" style="text-align:center;padding:20px;color:var(--text-muted);">{% translate "No digital collection records found." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- TAB 6: AUDIT TRAIL -->
+  {% elif tab == 'audit' %}
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Station Security & Audit Trail" %}</h2>
+      <p class="muted">{% translate "Immutable log of all administrative edits, deletions, and operational corrections." %}</p>
+    </div>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Timestamp" %}</th>
+          <th>{% translate "Actor" %}</th>
+          <th>{% translate "Action" %}</th>
+          <th>{% translate "Model / Target ID" %}</th>
+          <th>{% translate "Reason Provided" %}</th>
+          <th>{% translate "Audit Snapshot" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for event in audit_events %}
+        <tr>
+          <td style="white-space:nowrap;">{{ event.created_at|date:"d M Y, H:i" }}</td>
+          <td><strong>{{ event.actor.username }}</strong></td>
+          <td><code>{{ event.action }}</code></td>
+          <td>{{ event.model_name }} #{{ event.object_id }}</td>
+          <td style="max-width:300px;">{{ event.reason }}</td>
+          <td>
+            <details style="font-size:0.75rem;">
+              <summary style="cursor:pointer;color:var(--primary);">{% translate "View Diff" %}</summary>
+              <pre style="background:var(--subtle);padding:6px;border-radius:4px;overflow-x:auto;max-width:300px;">Before: {{ event.before }}
+After: {{ event.after }}</pre>
+            </details>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-muted);">{% translate "No audit records found." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

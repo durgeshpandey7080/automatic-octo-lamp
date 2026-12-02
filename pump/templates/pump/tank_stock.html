@@ -1,6 +1,277 @@
 {% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
-<div class="page-heading"><div><p class="eyebrow">{% translate "FUEL INVENTORY" %}</p><h1>{% translate "Tank stock" %}</h1><p class="subheading">{{ station_name }} {% translate "· Opening + deliveries − meter outflow + returned testing." %}</p></div><div class="action-row"><a class="button button-secondary" href="{% url 'stock_add' 'opening' %}">{% translate "Set opening stock" %}</a><a class="button" href="{% url 'stock_add' 'delivery' %}">{% translate "Record delivery" %}</a><a class="button button-secondary" href="{% url 'stock_add' 'dip' %}">{% translate "Record closing dip" %}</a></div></div>
-<div class="explainer">{% translate "Book stock uses saved shifts only. Enter dip stock in calibrated litres." %}<p>{% translate "Closing dips compare physical stock against book stock after Shift 2. They do not change the calculated balance. Variances are unreconciled differences, not automatically assigned losses." %}</p></div>
-<div class="metrics manager-metrics">{% for row in rows %}<section class="panel" style="padding:24px"><p class="eyebrow">{{ row.tank.get_fuel_display }}</p><h2>{{ row.tank.name }}</h2><p>{% translate "Capacity:" %} {{ row.tank.capacity_litres|floatformat:3 }} L</p>{% if row.stock %}<p class="metric-value">{{ row.stock.expected|floatformat:3 }} L</p><p>{% translate "Calculated remaining stock" %}</p><p>{% translate "Opening" %} {{ row.stock.opening.litres|floatformat:3 }} {% translate "L ·" %} {{ row.stock.opening.date }}</p><p>{% translate "Deliveries +" %}{{ row.stock.delivered|floatformat:3 }} {% translate "L · Net tank outflow −" %}{{ row.stock.sold|floatformat:3 }} L</p><p>{% translate "Sales through:" %} {{ row.stock.latest_shift|default:'No saved shifts' }}</p>{% if row.stock.warning %}<p class="flash">{% translate "Calculated balance is outside tank capacity. Check opening stock, deliveries and readings." %}</p>{% endif %}{% else %}<p>{% translate "Opening stock not set. No balance has been assumed." %}</p>{% endif %}{% if row.dip %}<p>{% translate "Latest physical dip:" %} <strong>{{ row.dip.physical_litres|floatformat:3 }} L</strong> · {{ row.dip.shift.date }}</p><p>{% translate "Dip variance:" %} {{ row.dip.variance|floatformat:3 }} {% translate "L (physical − book)" %}</p>{% endif %}</section>{% empty %}<section class="panel" style="padding:24px"><h2>{% translate "Configure your tanks first" %}</h2><p>{% translate "Add actual tanks and nozzle mappings in this organisation's admin." %}</p></section>{% endfor %}</div>
-<section class="panel"><div class="panel-heading"><h2>{% translate "Latest 100 deliveries" %}</h2></div><div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Date" %}</th><th>{% translate "Tank" %}</th><th>{% translate "Invoice" %}</th><th>{% translate "Supplier" %}</th><th>{% translate "Litres" %}</th></tr></thead><tbody>{% for d in deliveries %}<tr><td>{{ d.date }}</td><td>{{ d.tank }}</td><td>{{ d.number|default:"Legacy delivery" }}<small>{% translate "Supplier invoice:" %} {{ d.invoice }}</small>{% if user.is_staff %}<a href="{% url 'supplier_add' 'purchase' %}?delivery={{ d.pk }}">{% translate "Link purchase invoice ↗" %}</a>{% endif %}</td><td>{{ d.supplier }}</td><td>{{ d.litres|floatformat:3 }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No deliveries recorded." %}</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="panel"><div class="panel-heading"><h2>{% translate "Latest 100 closing dips" %}</h2></div><div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Business date" %}</th><th>{% translate "Tank" %}</th><th>{% translate "Book stock L" %}</th><th>{% translate "Physical stock L" %}</th><th>{% translate "Variance L" %}</th><th>{% translate "Notes" %}</th></tr></thead><tbody>{% for d in dips %}<tr><td>{{ d.shift.date }}</td><td>{{ d.tank }}</td><td>{{ d.expected_litres|floatformat:3 }}</td><td>{{ d.physical_litres|floatformat:3 }}</td><td>{{ d.variance|floatformat:3 }}</td><td>{{ d.notes|default:'—' }}</td></tr>{% empty %}<tr><td colspan="6">{% translate "No closing dips recorded." %}</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "FUEL INVENTORY & AUDIT" %}</p>
+    <h1>{% translate "Tank stock" %}</h1>
+    <p class="subheading">{{ station_name }} {% translate "· Opening + Deliveries − Meter Sales ± Authorized Adjustments." %}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <a class="button button-secondary" href="{% url 'stock_add' 'opening' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="compass" style="width:15px;height:15px;"></i>
+      {% translate "Set opening stock" %}
+    </a>
+    <a class="button" href="{% url 'stock_add' 'delivery' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="truck" style="width:15px;height:15px;"></i>
+      {% translate "＋ Record delivery" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'stock_add' 'adjustment' %}" style="display:inline-flex;align-items:center;gap:6px;border-color:var(--primary);color:var(--primary);font-weight:600;">
+      <i data-lucide="sliders" style="width:15px;height:15px;"></i>
+      {% translate "⚡ Stock adjustment" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'stock_add' 'dip' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="ruler" style="width:15px;height:15px;"></i>
+      {% translate "Record closing dip" %}
+    </a>
+  </div>
+</div>
+
+<div class="explainer" style="margin-bottom:24px;border-left:4px solid var(--primary);background:var(--subtle);padding:14px 18px;border-radius:8px;font-size:0.875rem;line-height:1.6;">
+  <strong style="color:var(--text-main);">{% translate "Strict Reconciliation & Stock Integrity" %}</strong>
+  <p style="margin:4px 0 0;color:var(--text-muted);">
+    {% translate "Book stock uses verified shifts, deliveries, and supervisor-authorized adjustments. Physical closing dips compare calibrated tank dips against expected stock after Shift 2. Variances are tracked as discrepancies and never silently masked." %}
+  </p>
+</div>
+
+<!-- Product-Level Aggregates (MS vs HSD) -->
+{% if product_summaries %}
+<div style="margin-bottom:28px;">
+  <div class="panel-heading" style="padding-left:0;margin-bottom:12px;">
+    <h2>{% translate "Product-level Inventory Totals" %}</h2>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;">
+    {% for p in product_summaries %}
+    <div class="panel" style="padding:22px;border-top:4px solid {% if p.code == 'PETROL' %}var(--ms-petrol){% else %}var(--hsd-diesel){% endif %};">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;font-size:1.25rem;color:var(--text-main);">{{ p.label }}</h3>
+        <span class="status-tag {% if p.code == 'PETROL' %}success{% else %}info{% endif %}" style="font-weight:700;">
+          {{ p.code }}
+        </span>
+      </div>
+      <p style="margin:0 0 14px;color:var(--text-muted);font-size:0.85rem;">
+        {% translate "Combined storage capacity:" %} <strong style="color:var(--text-main);">{{ p.capacity|floatformat:3 }} L</strong>
+      </p>
+      
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:14px;">
+        <span style="font-size:2.2rem;font-weight:800;letter-spacing:-0.03em;color:{% if p.code == 'PETROL' %}var(--ms-petrol){% else %}var(--hsd-diesel){% endif %};font-variant-numeric:tabular-nums;">
+          {{ p.expected|floatformat:3 }}
+        </span>
+        <span style="font-size:0.95rem;color:var(--text-muted);font-weight:600;">{% translate "Litres Book Stock" %}</span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:0.85rem;background:var(--subtle);padding:14px;border-radius:8px;">
+        <div>{% translate "Opening:" %} <strong style="font-variant-numeric:tabular-nums;">{{ p.opening|floatformat:3 }} L</strong></div>
+        <div>{% translate "Deliveries:" %} <strong style="color:var(--success);font-variant-numeric:tabular-nums;">+{{ p.delivered|floatformat:3 }} L</strong></div>
+        <div>{% translate "Meter Sales:" %} <strong style="color:var(--danger);font-variant-numeric:tabular-nums;">-{{ p.sold|floatformat:3 }} L</strong></div>
+        <div>{% translate "Adjustments:" %} <strong style="font-variant-numeric:tabular-nums;">{% if p.net_adjustments >= 0 %}+{% endif %}{{ p.net_adjustments|floatformat:3 }} L</strong></div>
+      </div>
+
+      {% if p.has_dip %}
+      <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);display:flex;justify-content:space-between;align-items:center;font-size:0.85rem;">
+        <span style="color:var(--text-muted);">{% translate "Physical Dip Total:" %} <strong style="color:var(--text-main);font-variant-numeric:tabular-nums;">{{ p.physical|floatformat:3 }} L</strong></span>
+        <span>{% translate "Variance:" %} <strong style="font-variant-numeric:tabular-nums;color:{% if p.variance == 0 %}var(--success){% elif p.variance < 0 %}var(--danger){% else %}var(--warning){% endif %};">{% if p.variance > 0 %}+{% endif %}{{ p.variance|floatformat:3 }} L</strong></span>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Individual Tank Cards -->
+<div class="panel-heading" style="padding-left:0;margin-bottom:12px;">
+  <h2>{% translate "Storage Tanks" %}</h2>
+</div>
+<div class="metrics manager-metrics" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-bottom:28px;">
+  {% for row in rows %}
+  <section class="panel" style="padding:22px;border-left:4px solid {% if row.tank.fuel == 'PETROL' %}var(--ms-petrol){% else %}var(--hsd-diesel){% endif %};">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <p class="eyebrow" style="margin:0;">{{ row.tank.get_fuel_display }}</p>
+      <span style="font-size:0.8rem;color:var(--text-muted);font-weight:600;">Cap: {{ row.tank.capacity_litres|floatformat:3 }} L</span>
+    </div>
+    <h3 style="margin:0 0 10px;font-size:1.2rem;color:var(--text-main);">{{ row.tank.name }}</h3>
+
+    {% if row.stock %}
+      <p class="metric-value" style="font-variant-numeric:tabular-nums;color:var(--text-main);margin-bottom:2px;">
+        {{ row.stock.expected|floatformat:3 }} <small style="font-size:0.9rem;font-weight:normal;color:var(--text-muted);">L</small>
+      </p>
+      <p style="font-size:0.85rem;color:var(--text-muted);margin:0 0 14px;">{% translate "Calculated book stock" %}</p>
+
+      <div style="font-size:0.85rem;line-height:1.6;background:var(--subtle);padding:12px 14px;border-radius:8px;margin-bottom:14px;">
+        <p style="margin:2px 0;">{% translate "Opening:" %} <strong style="font-variant-numeric:tabular-nums;">{{ row.stock.opening.litres|floatformat:3 }} L</strong> · <small style="color:var(--text-muted);">{{ row.stock.opening.date }}</small></p>
+        <p style="margin:2px 0;">{% translate "Deliveries:" %} <strong style="color:var(--success);font-variant-numeric:tabular-nums;">+{{ row.stock.delivered|floatformat:3 }} L</strong></p>
+        <p style="margin:2px 0;">{% translate "Net Outflow (Sales):" %} <strong style="color:var(--danger);font-variant-numeric:tabular-nums;">-{{ row.stock.sold|floatformat:3 }} L</strong></p>
+        {% if row.stock.net_adjustments %}
+        <p style="margin:2px 0;">{% translate "Audited Adjustments:" %} <strong style="font-variant-numeric:tabular-nums;color:{% if row.stock.net_adjustments > 0 %}var(--success){% else %}var(--warning){% endif %};">{% if row.stock.net_adjustments > 0 %}+{% endif %}{{ row.stock.net_adjustments|floatformat:3 }} L</strong></p>
+        {% endif %}
+        <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.75rem;">{% translate "Readings through:" %} {{ row.stock.latest_shift|default:'No saved shifts' }}</p>
+      </div>
+
+      {% if row.stock.warning %}
+        <div class="error-banner" role="alert" style="margin-top:10px;padding:8px 12px;font-size:0.8rem;border-radius:6px;background:rgba(239, 68, 68, 0.1);color:var(--danger);border:1px solid var(--danger);">
+          {% translate "Calculated balance is outside tank capacity. Verify opening stock, deliveries and meter logs." %}
+        </div>
+      {% endif %}
+    {% else %}
+      <p class="muted" style="margin:14px 0;">{% translate "Opening stock not set. No balance has been assumed." %}</p>
+    {% endif %}
+
+    {% if row.dip %}
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:0.85rem;">
+        <p style="margin:2px 0;">{% translate "Latest Physical Dip:" %} <strong style="font-variant-numeric:tabular-nums;">{{ row.dip.physical_litres|floatformat:3 }} L</strong> · <small style="color:var(--text-muted);">{{ row.dip.shift.date }}</small></p>
+        <p style="margin:2px 0;">{% translate "Dip Variance:" %} <strong style="font-variant-numeric:tabular-nums;color:{% if row.dip.variance == 0 %}var(--success){% elif row.dip.variance < 0 %}var(--danger){% else %}var(--warning){% endif %};">{% if row.dip.variance > 0 %}+{% endif %}{{ row.dip.variance|floatformat:3 }} L</strong> <small style="color:var(--text-muted);">({% translate "physical − book" %})</small></p>
+      </div>
+    {% endif %}
+  </section>
+  {% empty %}
+  <section class="panel" style="padding:24px;">
+    <h2>{% translate "Configure your tanks first" %}</h2>
+    <p>{% translate "Add actual storage tanks and nozzle mappings in this station's configuration." %}</p>
+  </section>
+  {% endfor %}
+</div>
+
+<!-- Stock Adjustments Section -->
+<section class="panel" style="margin-bottom:28px;">
+  <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2>{% translate "Authorized stock adjustments" %}</h2>
+      <p class="muted">{% translate "Audited gain, loss, evaporation, and calibration corrections." %}</p>
+    </div>
+    <a class="button button-secondary" href="{% url 'stock_add' 'adjustment' %}" style="display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;">
+      <i data-lucide="plus" style="width:14px;height:14px;"></i>
+      {% translate "＋ Add adjustment" %}
+    </a>
+  </div>
+  {% if adjustments %}
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Date / Memo" %}</th>
+          <th>{% translate "Tank" %}</th>
+          <th>{% translate "Category" %}</th>
+          <th style="text-align:right;">{% translate "Volume (L)" %}</th>
+          <th>{% translate "Reason / Justification" %}</th>
+          <th>{% translate "Authorized by" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for adj in adjustments %}
+        <tr>
+          <td>
+            <strong>{{ adj.date|date:'d M Y' }}</strong>
+            <small style="display:block;color:var(--text-muted);">{{ adj.reference }}</small>
+            {% if adj.number %}<small style="display:block;color:var(--text-muted);">{{ adj.number }}</small>{% endif %}
+          </td>
+          <td><strong style="color:var(--text-main);">{{ adj.tank }}</strong></td>
+          <td>
+            <span class="status-tag {% if adj.kind == 'GAIN' %}success{% elif adj.kind == 'EVAPORATION' %}warning{% elif adj.kind == 'CALIBRATION' %}info{% else %}danger{% endif %}" style="font-size:0.75rem;">
+              {{ adj.get_kind_display }}
+            </span>
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:{% if adj.direction == 'IN' %}var(--success){% else %}var(--danger){% endif %};">
+            {% if adj.direction == 'IN' %}+{% else %}−{% endif %}{{ adj.litres|floatformat:3 }} L
+          </td>
+          <td>{{ adj.reason }}</td>
+          <td>
+            {{ adj.authorized_by }}
+            <small style="display:block;color:var(--text-muted);font-size:0.75rem;">{% translate "Recorded by" %} {{ adj.recorded_by }}</small>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div style="padding:24px;text-align:center;color:var(--text-muted);">
+    <p style="margin:0;">{% translate "No stock adjustments recorded yet. Book stock directly equals opening + deliveries − sales." %}</p>
+  </div>
+  {% endif %}
+</section>
+
+<!-- Latest 100 Deliveries -->
+<section class="panel" style="margin-bottom:28px;">
+  <div class="panel-heading">
+    <h2>{% translate "Latest 100 deliveries" %}</h2>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Date" %}</th>
+          <th>{% translate "Tank" %}</th>
+          <th>{% translate "Invoice / Number" %}</th>
+          <th>{% translate "Supplier" %}</th>
+          <th style="text-align:right;">{% translate "Litres" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in deliveries %}
+        <tr>
+          <td><strong>{{ d.date|date:'d M Y' }}</strong></td>
+          <td>{{ d.tank }}</td>
+          <td>
+            {{ d.number|default:"Delivery" }}
+            <small style="display:block;color:var(--text-muted);">{% translate "Supplier inv:" %} {{ d.invoice }}</small>
+            {% if user.is_staff %}
+            <a href="{% url 'supplier_add' 'purchase' %}?delivery={{ d.pk }}" style="color:var(--primary);font-size:0.8rem;font-weight:600;">{% translate "Link purchase invoice ↗" %}</a>
+            {% endif %}
+          </td>
+          <td>{{ d.supplier }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--success);font-weight:700;">
+            +{{ d.litres|floatformat:3 }} L
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted);">
+            {% translate "No deliveries recorded." %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Latest 100 Closing Dips -->
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{% translate "Latest 100 closing dips" %}</h2>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Business date" %}</th>
+          <th>{% translate "Tank" %}</th>
+          <th style="text-align:right;">{% translate "Book stock L" %}</th>
+          <th style="text-align:right;">{% translate "Physical stock L" %}</th>
+          <th style="text-align:right;">{% translate "Variance L" %}</th>
+          <th>{% translate "Notes" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in dips %}
+        <tr>
+          <td><strong>{{ d.shift.date|date:'d M Y' }}</strong></td>
+          <td>{{ d.tank }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ d.expected_litres|floatformat:3 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;">{{ d.physical_litres|floatformat:3 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:{% if d.variance == 0 %}var(--success){% elif d.variance < 0 %}var(--danger){% else %}var(--warning){% endif %};">
+            {% if d.variance > 0 %}+{% endif %}{{ d.variance|floatformat:3 }}
+          </td>
+          <td>{{ d.notes|default:'—' }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">
+            {% translate "No closing dips recorded." %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

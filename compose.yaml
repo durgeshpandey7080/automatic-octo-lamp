@@ -2,7 +2,7 @@ x-station-env: &station-env
   PUMP_SECRET_KEY: ${PUMP_SECRET_KEY:?Run setup-local.ps1 first to create the local signing key}
   LOCAL_AI_URL: http://ollama:11434/api/chat
   LOCAL_AI_MODEL: qwen3:1.7b
-  STATION_LINKS: '[{"code":"station1","name":"Hamara Pump Narai","url":"http://192.168.1.27:8000/"},{"code":"station2","name":"Shree Govind KSK","url":"http://192.168.1.27:8000/station2/"}]'
+  STATION_LINKS: '[{"code":"station1","name":"Hamara Pump Narai","url":"http://127.0.0.1:8000/"},{"code":"station2","name":"IOCL Shree Govind KSK","url":"http://127.0.0.1:8000/station2/"}]'
 services:
   ollama:
     build:
@@ -61,7 +61,7 @@ services:
     environment:
       <<: *station-env
       PUMP_DB_PATH: /data/db.sqlite3
-      STATION_NAME: Shree Govind KSK
+      STATION_NAME: IOCL Shree Govind KSK
       STATION_CODE: station2
       OWNER_SUMMARY_PEER_URL: http://web:8000/owner-summary/
     networks:

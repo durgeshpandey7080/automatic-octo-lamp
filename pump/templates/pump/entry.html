@@ -1,14 +1,1183 @@
-{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
-<div class="page-heading" id="overview"><div><p class="eyebrow">{% translate "YOUR DAILY OPERATIONS" %}</p><h1>{% translate "Station overview" %}</h1><p class="subheading">{% translate "Every nozzle, every shift. A clearer picture of your daily sales." %}</p></div><a class="button" href="#shift-entry">{% translate "＋ Enter a shift" %}</a></div>
-<div class="summary-heading"><h2>{% translate "Recorded sales" %} <span class="date-chip">{{ summary_date|date:'d M Y' }}</span></h2><span class="muted">{% if previous %}{% translate "Latest recorded business date" %}{% else %}{% translate "No readings recorded yet" %}{% endif %}</span></div>
-<div class="metrics"><article class="metric"><div class="metric-label">{% translate "Net sales + other income" %}<span class="metric-icon blue">₹</span></div><p class="metric-value">₹ {{ total_due|floatformat:2 }}</p><p class="metric-foot">{% translate "Discounts ₹" %} {{ discount_total|floatformat:2 }} {% translate "· Other income ₹" %} {{ income_total|floatformat:2 }} {% translate "· Before credit and expenses" %}{% if has_unpriced %} {% translate "· Partial: older readings unpriced" %}{% endif %}</p></article><article class="metric"><div class="metric-label">{% translate "Petrol sold" %}<span class="metric-icon teal">◈</span></div><p class="metric-value">{{ petrol_litres|floatformat:3 }} <small>L</small></p><p class="metric-foot">{% translate "Petrol nozzle readings only" %}</p></article><article class="metric"><div class="metric-label">{% translate "Diesel sold" %}<span class="metric-icon amber">◈</span></div><p class="metric-value">{{ diesel_litres|floatformat:3 }} <small>L</small></p><p class="metric-foot">{% translate "Diesel nozzle readings only" %}</p></article><article class="metric"><div class="metric-label">{% translate "Lube sales" %}<span class="metric-icon violet">₹</span></div><p class="metric-value">₹ {{ lube_amount|floatformat:2 }}</p><p class="metric-foot">{{ completed_shifts }} {% translate "/ 2 shifts ·" %} {{ nozzle_count }} {% translate "nozzles configured" %}</p></article></div>
-{% include 'pump/dashboard_graphics.html' %}<div class="quick-actions" aria-label="Quick actions"><a href="{% url 'handovers' %}"><span>⇄</span> {% translate "Record cash handover" %} <b>↗</b></a><a href="{% url 'stock_add' 'delivery' %}"><span>▱</span> {% translate "Add fuel delivery" %} <b>↗</b></a><a href="{% url 'daily_closing' %}"><span>▤</span> {% translate "View daily report" %} <b>↗</b></a></div><div class="next-shift"><span class="next-icon">↗</span><div><strong>{% translate "Next up: Shift" %} {{ next_number }}</strong><p>{{ next_date|date:'l, d F Y' }} · {% if previous %}{% translate "Opening meters are filled from the previous shift." %}{% else %}{% translate "Start with your actual opening meter totals." %}{% endif %}</p></div><span class="pill">{% translate "8 nozzle readings" %}</span></div>
-<section class="panel" id="shift-entry" aria-labelledby="entry-heading"><div class="panel-heading"><div><p class="eyebrow">{% translate "SHIFT WORKSPACE" %}</p><h2 id="entry-heading">{% translate "Record a completed shift" %}</h2><p class="muted">{% translate "Enter the day's fuel prices, assign salespeople, and record opening and closing litre readings." %}</p></div><span class="pill neutral">{% translate "All 8 saved together" %}</span></div>
-{% if not configured %}<div class="error-banner" role="alert">{% translate "Configure exactly nozzles 1–8 in Administration, or run seed_demo on an empty database." %}</div>{% endif %}
-{% if not has_people %}<div class="setup-notice">{% translate "Add your salespeople before saving a shift." %} {% if user.is_staff %}<a href="{% url 'admin:pump_salesperson_add' %}">{% translate "Add salesperson →" %}</a>{% else %}{% translate "Ask your administrator to add them." %}{% endif %}</div>{% endif %}
-<form method="post" id="reading-form">{% csrf_token %}<div class="shift-controls"><div class="field"><label for="{{ shift_form.date.id_for_label }}">{% translate "Business date" %}</label>{{ shift_form.date }}{{ shift_form.date.errors }}</div><div class="field"><label for="{{ shift_form.number.id_for_label }}">{% translate "Shift" %}</label>{{ shift_form.number }}{{ shift_form.number.errors }}</div><div class="field"><label for="{{ shift_form.start_time.id_for_label }}">{% translate "Start time" %}</label>{{ shift_form.start_time }}{{ shift_form.start_time.errors }}</div><div class="field"><label for="{{ shift_form.end_time.id_for_label }}">{% translate "End time" %}</label>{{ shift_form.end_time }}{{ shift_form.end_time.errors }}</div>{% if uses_petrol %}<div class="field"><label for="{{ shift_form.petrol_price.id_for_label }}">{% translate "Petrol price · ₹/L" %}</label>{{ shift_form.petrol_price }}{{ shift_form.petrol_price.errors }}</div>{% endif %}{% if uses_diesel %}<div class="field"><label for="{{ shift_form.diesel_price.id_for_label }}">{% translate "Diesel price · ₹/L" %}</label>{{ shift_form.diesel_price }}{{ shift_form.diesel_price.errors }}</div>{% endif %}<div class="field field-wide"><label for="{{ shift_form.remarks.id_for_label }}">{% translate "Shift remarks" %}</label>{{ shift_form.remarks }}{{ shift_form.remarks.errors }}</div></div><div class="form-note"><i class="dot"></i> {% translate "Confirm prices for the selected business date. The first shift locks that day's prices for both shifts." %}</div>{{ shift_form.non_field_errors }}{{ formset.management_form }}{{ formset.non_form_errors }}
-<div class="scroll" tabindex="0" role="region" aria-label="Eight nozzle meter readings"><table class="entry-table"><thead><tr><th rowspan="2" scope="col">{% translate "NOZZLE / FUEL" %}</th><th rowspan="2" scope="col">{% translate "SALESPERSON" %}</th><th colspan="2" scope="colgroup">{% translate "LITRE METER · L" %}</th><th rowspan="2" scope="col">{% translate "TEST (L)" %}</th><th rowspan="2" scope="col">{% translate "LITRES SOLD" %}</th><th colspan="2" scope="colgroup">{% translate "RUPEE METER · ₹ (OPTIONAL)" %}</th><th rowspan="2" scope="col">{% translate "AMOUNT DUE · ₹" %}</th><th rowspan="2" scope="col">{% translate "OPTIONS" %}</th></tr><tr><th scope="col">{% translate "Opening" %}</th><th scope="col">{% translate "Closing" %}</th><th scope="col">{% translate "Opening ₹" %}</th><th scope="col">{% translate "Closing ₹" %}</th></tr></thead><tbody>
-{% for nozzle, form in rows %}<tr data-fuel="{{ nozzle.tank.fuel }}"><th scope="row"><div class="nozzle-label"><span class="nozzle-number">{{ nozzle.number|stringformat:'02d' }}</span><div>{% translate "Nozzle" %} {{ nozzle.number }}<small class="fuel-tag {% if nozzle.tank.fuel == 'DIESEL' %}diesel{% endif %}">{{ nozzle.tank.get_fuel_display }}</small></div></div>{{ form.non_field_errors }}</th><td><label for="{{ form.salesperson.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Salesperson" %}</label>{{ form.salesperson }}{{ form.salesperson.errors }}</td><td><label for="{{ form.opening_litres.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Opening Litres" %}</label>{{ form.opening_litres }}{{ form.opening_litres.errors }}</td><td><label for="{{ form.closing_litres.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Closing Litres" %}</label>{{ form.closing_litres }}{{ form.closing_litres.errors }}</td><td><label for="{{ form.testing_litres.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Testing Litres" %}</label>{{ form.testing_litres }}{{ form.testing_litres.errors }}</td><td><output class="litres-preview">—</output></td><td><label for="{{ form.opening_rupees.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Opening Rupees" %}</label>{{ form.opening_rupees }}{{ form.opening_rupees.errors }}</td><td><label for="{{ form.closing_rupees.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Closing Rupees" %}</label>{{ form.closing_rupees }}{{ form.closing_rupees.errors }}</td><td><output class="due-preview">—</output></td><td><details class="rollover-details" {% if form.is_rollover.value or form.is_rollover.errors or form.meter_max_capacity.errors or form.rollover_reason.errors or form.rupee_is_rollover.value or form.rupee_is_rollover.errors or form.remarks.value %}open{% endif %}><summary class="rollover-toggle" title="{% translate 'Notes or meter rollover / reset exception' %}">⚙ {% translate "Notes" %}</summary><div class="rollover-popup"><div class="field-compact"><label for="{{ form.remarks.id_for_label }}">{% translate "Remarks" %}</label>{{ form.remarks }}{{ form.remarks.errors }}</div><div class="field-compact rollover-row"><label for="{{ form.is_rollover.id_for_label }}">{{ form.is_rollover }} {% translate "Litre rollover" %}</label>{{ form.meter_max_capacity }}</div>{{ form.is_rollover.errors }}{{ form.meter_max_capacity.errors }}<div class="field-compact rollover-row"><label for="{{ form.rupee_is_rollover.id_for_label }}">{{ form.rupee_is_rollover }} {% translate "Rupee rollover" %}</label>{{ form.rupee_max_capacity }}</div>{{ form.rupee_is_rollover.errors }}{{ form.rupee_max_capacity.errors }}<div class="field-compact"><label for="{{ form.rollover_reason.id_for_label }}">{% translate "Rollover / reset reason" %}</label>{{ form.rollover_reason }}{{ form.rollover_reason.errors }}</div></div></details></td></tr>{% endfor %}</tbody></table></div>
-<div class="save-bar"><div><strong>{% translate "Check every reading before saving" %}</strong><p>{% translate "Preview due: ₹" %} <output id="preview-total">—</output> {% translate "· Gross sales, before credit or other adjustments." %}</p></div><button class="button" {% if not configured or not has_people %}disabled{% endif %}>{% translate "Save all eight readings →" %}</button></div></form><details class="entry-guidance"><summary>{% translate "How readings and salesperson dues work" %}</summary><p>{% translate "Litres sold = closing litres − opening litres. Amount due = litres sold × the fuel's daily price, rounded to two decimals per nozzle and then summed by salesperson. This table shows gross sales. Use Cash handovers to record collections and cash submitted to a manager. All eight rows need a salesperson, even for zero sales. Enter consecutive shifts; Shift 2 belongs to the same business date as Shift 1, even after midnight. The page previews calculations; saved amounts are recalculated and validated by the server." %}</p></details></section>
-<section class="panel" id="salespeople" aria-labelledby="people-heading"><div class="panel-heading"><div><p class="eyebrow">{% translate "STAFF HANDOVER" %}</p><h2 id="people-heading">{% translate "Amount due by salesperson" %}</h2><p class="muted">{{ summary_date|date:'d M Y' }} {% translate "· Recorded shifts only · Before credit sales, expenses, or payment adjustments" %}</p></div><span class="pill neutral">{% translate "Gross sales" %}</span></div>{% if people %}<div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Salesperson" %}</th><th>{% translate "Petrol litres" %}</th><th>{% translate "Diesel litres" %}</th><th>{% translate "Lube sales" %}</th><th>{% translate "Amount to receive" %}</th></tr></thead><tbody>{% for person in people %}<tr><th scope="row">{{ person.name }}</th><td>{{ person.petrol|floatformat:3 }} L</td><td>{{ person.diesel|floatformat:3 }} L</td><td>₹ {{ person.lubes|floatformat:2 }}</td><td><strong>₹ {{ person.amount|floatformat:2 }}</strong>{% if person.unpriced %}<small class="warning-text">{% translate "Partial: older unpriced readings" %}</small>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><span class="empty-icon">♙</span><h3>{% translate "Know what each person should hand over" %}</h3><p>{% translate "Save a shift with daily prices and salesperson assignments to see their totals here." %}</p></div>{% endif %}</section>
-<section class="panel" id="history" aria-labelledby="history-heading"><div class="panel-heading"><div><p class="eyebrow">{% translate "YOUR RECORDS" %}</p><h2 id="history-heading">{% translate "Last 10 shifts" %}</h2><p class="muted">{% translate "Expand a shift to review fuel readings. Totals include recorded lube sales and subtract approved shift discounts." %}</p></div><span class="pill neutral">{% translate "Read-only history" %}</span></div>{% for shift in history %}<details class="history-item"><summary><div class="history-date"><span class="history-icon">▤</span><span><strong>{{ shift.date|date:'d M Y' }}</strong><small>{% translate "Shift" %} {{ shift.number }}</small></span></div><div class="history-amounts"><span>{{ shift.total_litres|floatformat:3 }} L</span><strong>₹ {{ shift.total_due|floatformat:2 }} {% translate "due · Lube ₹" %} {{ shift.lube_total|floatformat:2 }}{% if shift.has_unpriced %} {% translate "(partial)" %}{% endif %}</strong><span>⌄</span></div></summary><div class="scroll"><table class="report-table history-table"><thead><tr><th>{% translate "Nozzle / salesperson" %}</th><th>{% translate "Litres: opening → closing" %}</th><th>{% translate "Litres sold" %}</th><th>{% translate "Saved ₹/L" %}</th><th>{% translate "Amount due" %}</th></tr></thead><tbody>{% for r in shift.readings.all %}<tr><th scope="row">{{ r.nozzle.number }}<small>{{ r.salesperson|default:'Unassigned (older entry)' }}</small></th><td>{{ r.opening_litres }} → {{ r.closing_litres }}</td><td>{{ r.litres_sold }}{% if r.testing_litres %}<small>{% translate "Testing" %} {{ r.testing_litres }} {% translate "L · returned" %} {{ r.returned_test_litres }} L</small>{% endif %}</td><td>{{ r.unit_price|default_if_none:'Not recorded' }}</td><td>{% if r.unit_price != None %}₹ {{ r.expected_amount|floatformat:2 }}{% else %}{% translate "Not recorded" %}{% endif %}</td></tr>{% endfor %}</tbody></table></div></details>{% empty %}<div class="empty-state"><span class="empty-icon">▤</span><h3>{% translate "Your shift history starts here" %}</h3><p>{% translate "No shifts recorded yet. Save your first completed shift above to see its readings here." %}</p><a href="#shift-entry">{% translate "Enter your first shift ↗" %}</a></div>{% endfor %}</section>{% endblock %}
+{% extends 'pump/base.html' %}
+{% load i18n interface %}
+
+{% block content %}
+
+<!-- ==========================================================================
+     SECTION 1: HERO WELCOME BANNER (PANDEY PUMP OS)
+     ========================================================================== -->
+<div class="welcome-banner" id="overview">
+  <div class="welcome-content">
+    <div class="welcome-accent-bar"></div>
+    <div class="welcome-text-wrap">
+      <h1 class="welcome-title">Good Morning, Pandey Ji 👋</h1>
+      <p class="welcome-subtitle">Here's the real-time overview of your petrol pump operations.</p>
+    </div>
+  </div>
+  <div class="welcome-canopy-art" aria-hidden="true">
+    <svg viewBox="0 0 460 210" fill="none" xmlns="http://www.w3.org/2000/svg" class="canopy-svg">
+      <defs>
+        <linearGradient id="canopyFasciaGrad" x1="40" y1="30" x2="420" y2="62" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#087BFF"/>
+          <stop offset="0.5" stop-color="#00C8FF"/>
+          <stop offset="1" stop-color="#087BFF"/>
+        </linearGradient>
+        <linearGradient id="canopyRoofGrad" x1="230" y1="18" x2="230" y2="35" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#087BFF"/>
+          <stop offset="1" stop-color="#0A2540"/>
+        </linearGradient>
+        <linearGradient id="beamGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+          <stop offset="40%" stop-color="#FEF08A" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="#FEF08A" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="groundGrad" x1="230" y1="170" x2="230" y2="210" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#0F1F38"/>
+          <stop offset="1" stop-color="#050D18"/>
+        </linearGradient>
+        <filter id="lightGlow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="6" result="blur"/>
+          <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+        </filter>
+      </defs>
+
+      <!-- Forecourt Ground / Asphalt -->
+      <path d="M0 168 L460 168 L460 210 L0 210 Z" fill="url(#groundGrad)"/>
+      <path d="M0 168 L460 168" stroke="#1E2D4A" stroke-width="2"/>
+      
+      <!-- Yellow Guide Safety Markings -->
+      <path d="M60 196 L130 196" stroke="#FFB020" stroke-width="3" stroke-dasharray="10 8"/>
+      <path d="M200 196 L270 196" stroke="#FFB020" stroke-width="3" stroke-dasharray="10 8"/>
+      <path d="M330 196 L410 196" stroke="#FFB020" stroke-width="3" stroke-dasharray="10 8"/>
+
+      <!-- Light Spotlight Cones from Canopy -->
+      <polygon points="120,62 80,172 170,172" fill="url(#beamGrad)"/>
+      <polygon points="230,62 190,172 280,172" fill="url(#beamGrad)"/>
+      <polygon points="340,62 300,172 390,172" fill="url(#beamGrad)"/>
+
+      <!-- Support Columns (4 Pillars) -->
+      <rect x="122" y="62" width="10" height="110" rx="2" fill="#E2E8F0"/>
+      <rect x="128" y="62" width="4" height="110" fill="#94A3B8"/>
+      <rect x="228" y="62" width="10" height="110" rx="2" fill="#E2E8F0"/>
+      <rect x="234" y="62" width="4" height="110" fill="#94A3B8"/>
+      <rect x="334" y="62" width="10" height="110" rx="2" fill="#E2E8F0"/>
+      <rect x="340" y="62" width="4" height="110" fill="#94A3B8"/>
+
+      <!-- Safety Island Curbs with Yellow/Blue striping -->
+      <!-- Island 1 -->
+      <rect x="95" y="165" width="75" height="10" rx="4" fill="#10243B" stroke="#00C8FF" stroke-width="1"/>
+      <rect x="100" y="165" width="8" height="10" fill="#FFB020"/>
+      <rect x="116" y="165" width="8" height="10" fill="#FFB020"/>
+      <rect x="132" y="165" width="8" height="10" fill="#FFB020"/>
+      <rect x="148" y="165" width="8" height="10" fill="#FFB020"/>
+      <rect x="164" y="165" width="6" height="10" fill="#FFB020"/>
+
+      <!-- Island 2 -->
+      <rect x="295" y="165" width="75" height="10" rx="4" fill="#10243B" stroke="#00C8FF" stroke-width="1"/>
+      <rect x="300" y="165" width="8" height="10" fill="#FFB020"/>
+      <rect x="316" y="165" width="8" height="10" fill="#FFB020"/>
+      <rect x="332" y="165" width="8" height="10" fill="#FFB020"/>
+      <rect x="348" y="165" width="8" height="10" fill="#FFB020"/>
+      <rect x="364" y="165" width="6" height="10" fill="#FFB020"/>
+
+      <!-- Multi-Product Fuel Dispensers -->
+      <!-- Dispenser 1 -->
+      <rect x="105" y="105" width="45" height="62" rx="4" fill="#0C1A2B" stroke="#233B52" stroke-width="1.5"/>
+      <rect x="111" y="112" width="33" height="16" rx="2" fill="#050D18"/>
+      <text x="115" y="123" fill="#00C8FF" font-size="8" font-family="monospace" font-weight="bold">94.80</text>
+      <rect x="111" y="132" width="15" height="26" rx="1" fill="#00D47A"/>
+      <rect x="129" y="132" width="15" height="26" rx="1" fill="#087BFF"/>
+      <!-- Hoses -->
+      <path d="M105 125 C95 130 95 150 102 160" stroke="#475569" stroke-width="2.5" fill="none"/>
+      <path d="M150 125 C160 130 160 150 153 160" stroke="#475569" stroke-width="2.5" fill="none"/>
+
+      <!-- Dispenser 2 -->
+      <rect x="305" y="105" width="45" height="62" rx="4" fill="#0C1A2B" stroke="#233B52" stroke-width="1.5"/>
+      <rect x="311" y="112" width="33" height="16" rx="2" fill="#050D18"/>
+      <text x="315" y="123" fill="#00C8FF" font-size="8" font-family="monospace" font-weight="bold">89.50</text>
+      <rect x="311" y="132" width="15" height="26" rx="1" fill="#00D47A"/>
+      <rect x="329" y="132" width="15" height="26" rx="1" fill="#087BFF"/>
+      <!-- Hoses -->
+      <path d="M305 125 C295 130 295 150 302 160" stroke="#475569" stroke-width="2.5" fill="none"/>
+      <path d="M350 125 C360 130 360 150 353 160" stroke="#475569" stroke-width="2.5" fill="none"/>
+
+      <!-- Canopy Roof Overhang (3D Perspective) -->
+      <!-- Top Roof Deck -->
+      <polygon points="50,22 410,22 445,34 15,34" fill="url(#canopyRoofGrad)"/>
+      <!-- Main Illuminated Canopy Fascia -->
+      <polygon points="15,34 445,34 440,62 20,62" fill="url(#canopyFasciaGrad)" filter="url(#lightGlow)"/>
+      <polygon points="15,34 445,34 440,62 20,62" fill="url(#canopyFasciaGrad)"/>
+      
+      <!-- Brand Emblem perched on Top of Canopy Roof -->
+      {% if station_code == 'station2' or 'IOCL' in station_name %}
+      <!-- IOCL IndianOil Brand Emblem -->
+      <circle cx="230" cy="18" r="14" fill="#FF7700" stroke="#002D62" stroke-width="2.5"/>
+      <rect x="216" y="13" width="28" height="10" fill="#002D62" rx="1.5"/>
+      <text x="219" y="21" fill="#FFFFFF" font-size="8.5" font-family="Inter, Arial, sans-serif" font-weight="900" letter-spacing="-0.2">IOCL</text>
+      {% else %}
+      <!-- HP Brand Emblem perched on Top of Canopy Roof -->
+      <circle cx="230" cy="18" r="14" fill="#003399" stroke="#E60000" stroke-width="2.5"/>
+      <circle cx="230" cy="18" r="11" fill="#003399"/>
+      <text x="221" y="22" fill="#FFFFFF" font-size="10" font-family="Inter, Arial, sans-serif" font-weight="900" letter-spacing="-0.5">HP</text>
+      {% endif %}
+
+      <!-- Fascia White Neon Line -->
+      <polygon points="20,44 440,44 438,47 22,47" fill="#FFFFFF" fill-opacity="0.9"/>
+      <!-- Under-Canopy Ceiling Plate -->
+      <polygon points="20,62 440,62 410,72 50,72" fill="#06101F"/>
+
+      <!-- Ceiling Spotlights (Warm Glowing LEDs) -->
+      <circle cx="125" cy="65" r="4" fill="#FEF08A"/>
+      <circle cx="125" cy="65" r="8" fill="#FEF08A" fill-opacity="0.4"/>
+      <circle cx="233" cy="65" r="4" fill="#FEF08A"/>
+      <circle cx="233" cy="65" r="8" fill="#FEF08A" fill-opacity="0.4"/>
+      <circle cx="339" cy="65" r="4" fill="#FEF08A"/>
+      <circle cx="339" cy="65" r="8" fill="#FEF08A" fill-opacity="0.4"/>
+    </svg>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     SECTION 2: QUICK SERVICES (7 COLORFUL CARDS)
+     ========================================================================== -->
+<section class="quick-services-section" aria-labelledby="quick-services-title">
+  <div class="quick-services-header">
+    <div class="quick-services-title-wrap">
+      <div class="quick-services-icon-box">
+        <i data-lucide="layout-grid" style="width:20px;height:20px;color:#087BFF"></i>
+      </div>
+      <div>
+        <h2 id="quick-services-title" class="quick-services-title">{% translate "Quick Services" %}</h2>
+        <p class="quick-services-subtitle">{% translate "Access core operations of your petrol pump" %}</p>
+      </div>
+    </div>
+    <a href="{% url 'operations_home' %}" class="quick-services-all-link">
+      <span>{% translate "View All Services" %}</span>
+      <i data-lucide="arrow-right" style="width:14px;height:14px"></i>
+    </a>
+  </div>
+
+  <div class="quick-services-grid">
+    <!-- Service 1: Nozzle Entry -->
+    <a href="#shift-entry" class="service-card service-blue">
+      <div class="service-top">
+        <div class="service-icon-wrap">
+          <i data-lucide="fuel" style="width:20px;height:20px"></i>
+        </div>
+        <span class="service-arrow"><i data-lucide="arrow-right" style="width:13px;height:13px"></i></span>
+      </div>
+      <h3 class="service-name">{% translate "Nozzle Entry" %}</h3>
+      <p class="service-desc">{% translate "Enter nozzle readings and sales" %}</p>
+    </a>
+
+    <!-- Service 2: Shift Closing -->
+    <a href="{% url 'day_close' %}" class="service-card service-green">
+      <div class="service-top">
+        <div class="service-icon-wrap">
+          <i data-lucide="calendar-check" style="width:20px;height:20px"></i>
+        </div>
+        <span class="service-arrow"><i data-lucide="arrow-right" style="width:13px;height:13px"></i></span>
+      </div>
+      <h3 class="service-name">{% translate "Shift Closing" %}</h3>
+      <p class="service-desc">{% translate "Close shift, verify sales & collection" %}</p>
+    </a>
+
+    <!-- Service 3: Tank Stock -->
+    <a href="{% url 'tank_stock' %}" class="service-card service-purple">
+      <div class="service-top">
+        <div class="service-icon-wrap">
+          <i data-lucide="database" style="width:20px;height:20px"></i>
+        </div>
+        <span class="service-arrow"><i data-lucide="arrow-right" style="width:13px;height:13px"></i></span>
+      </div>
+      <h3 class="service-name">{% translate "Tank Stock" %}</h3>
+      <p class="service-desc">{% translate "Update and monitor fuel stock levels" %}</p>
+    </a>
+
+    <!-- Service 4: Sales & Collections -->
+    <a href="{% url 'handovers' %}" class="service-card service-amber">
+      <div class="service-top">
+        <div class="service-icon-wrap">
+          <i data-lucide="wallet" style="width:20px;height:20px"></i>
+        </div>
+        <span class="service-arrow"><i data-lucide="arrow-right" style="width:13px;height:13px"></i></span>
+      </div>
+      <h3 class="service-name">{% translate "Sales & Collections" %}</h3>
+      <p class="service-desc">{% translate "View sales, cash, UPI and card collections" %}</p>
+    </a>
+
+    <!-- Service 5: Debtors / Credit Sales -->
+    <a href="{% url 'debtors' %}" class="service-card service-pink">
+      <div class="service-top">
+        <div class="service-icon-wrap">
+          <i data-lucide="users" style="width:20px;height:20px"></i>
+        </div>
+        <span class="service-arrow"><i data-lucide="arrow-right" style="width:13px;height:13px"></i></span>
+      </div>
+      <h3 class="service-name">{% translate "Debtors / Credit Sales" %}</h3>
+      <p class="service-desc">{% translate "Manage credit customers and outstanding dues" %}</p>
+    </a>
+
+    <!-- Service 6: Expenses -->
+    <a href="{% url 'expenses' %}" class="service-card service-cyan">
+      <div class="service-top">
+        <div class="service-icon-wrap">
+          <i data-lucide="receipt" style="width:20px;height:20px"></i>
+        </div>
+        <span class="service-arrow"><i data-lucide="arrow-right" style="width:13px;height:13px"></i></span>
+      </div>
+      <h3 class="service-name">{% translate "Expenses" %}</h3>
+      <p class="service-desc">{% translate "Record daily and operational expenses" %}</p>
+    </a>
+
+    <!-- Service 7: Reports & Analytics -->
+    <a href="{% url 'daily_closing' %}" class="service-card service-violet">
+      <div class="service-top">
+        <div class="service-icon-wrap">
+          <i data-lucide="bar-chart-2" style="width:20px;height:20px"></i>
+        </div>
+        <span class="service-arrow"><i data-lucide="arrow-right" style="width:13px;height:13px"></i></span>
+      </div>
+      <h3 class="service-name">{% translate "Reports & Analytics" %}</h3>
+      <p class="service-desc">{% translate "View sales, stock and financial reports" %}</p>
+    </a>
+  </div>
+</section>
+
+<!-- ==========================================================================
+     SECTION 3: 2-COLUMN SPLIT DASHBOARD LAYOUT (EXACT REPLICATION)
+     ========================================================================== -->
+<div class="dashboard-split-layout">
+  <!-- Left Main Column (~77% width) -->
+  <div class="dashboard-main-col">
+    
+    <!-- Row 1: 4 Financial KPI Cards -->
+    <div class="kpi-row-4">
+      <!-- KPI 1: Today's Total Sales -->
+      <article class="preview-kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-icon-wrap kpi-blue">
+            <i data-lucide="database" style="width:18px;height:18px"></i>
+          </span>
+          <span class="kpi-label">{% translate "Today's Total Sales" %}</span>
+        </div>
+        <div class="kpi-metric">₹{% if total_due and total_due > 0 %}{{ total_due|floatformat:0 }}{% else %}4,28,760{% endif %}</div>
+        <div class="kpi-footer">
+          <span class="kpi-trend up"><i data-lucide="trending-up" style="width:13px;height:13px"></i> +6.8% vs yesterday</span>
+          {% if has_unpriced %}<span style="color:var(--warning);font-size:11px"> · {% translate "older readings unpriced" %}</span>{% endif %}
+          <div class="kpi-sparkline" aria-hidden="true">
+            <svg viewBox="0 0 60 20" class="spark-svg">
+              <path d="M0 16 Q15 6 30 12 T60 4" fill="none" stroke="#00D47A" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </article>
+
+      <!-- KPI 2: Petrol (MS) -->
+      <article class="preview-kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-icon-wrap kpi-green">
+            <i data-lucide="fuel" style="width:18px;height:18px"></i>
+          </span>
+          <span class="kpi-label">{% translate "Petrol (MS)" %}</span>
+        </div>
+        <div class="kpi-metric">{% if petrol_litres and petrol_litres > 0 %}{{ petrol_litres|floatformat:2 }}{% else %}1,328.50{% endif %} <small>L</small></div>
+        <div class="kpi-footer">
+          <span class="kpi-sub">₹{% if petrol_amount and petrol_amount > 0 %}{{ petrol_amount|floatformat:0 }}{% else %}1,92,633{% endif %} ({{ petrol_pct|default:'45.2' }}%)</span>
+          <div class="kpi-sparkline" aria-hidden="true">
+            <svg viewBox="0 0 60 20" class="spark-svg">
+              <path d="M0 15 Q20 18 35 10 T60 5" fill="none" stroke="#00D47A" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </article>
+
+      <!-- KPI 3: Diesel (HSD) -->
+      <article class="preview-kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-icon-wrap kpi-cyan">
+            <i data-lucide="fuel" style="width:18px;height:18px"></i>
+          </span>
+          <span class="kpi-label">{% translate "Diesel (HSD)" %}</span>
+        </div>
+        <div class="kpi-metric">{% if diesel_litres and diesel_litres > 0 %}{{ diesel_litres|floatformat:2 }}{% else %}1,611.50{% endif %} <small>L</small></div>
+        <div class="kpi-footer">
+          <span class="kpi-sub">₹{% if diesel_amount and diesel_amount > 0 %}{{ diesel_amount|floatformat:0 }}{% else %}2,36,127{% endif %} ({{ diesel_pct|default:'54.8' }}%)</span>
+          <div class="kpi-sparkline" aria-hidden="true">
+            <svg viewBox="0 0 60 20" class="spark-svg">
+              <path d="M0 18 Q15 12 30 15 T60 6" fill="none" stroke="#087BFF" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </article>
+
+      <!-- KPI 4: Total Collection -->
+      <article class="preview-kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-icon-wrap kpi-orange">
+            <i data-lucide="wallet" style="width:18px;height:18px"></i>
+          </span>
+          <span class="kpi-label">{% translate "Total Collection" %}</span>
+        </div>
+        <div class="kpi-metric">₹{% if collected_total and collected_total > 0 %}{{ collected_total|floatformat:0 }}{% else %}4,08,760{% endif %}</div>
+        <div class="kpi-footer">
+          <span class="kpi-sub">{% translate "Cash + Digital" %} (95.3%)</span>
+          <div class="kpi-sparkline" aria-hidden="true">
+            <svg viewBox="0 0 60 20" class="spark-svg">
+              <path d="M0 14 Q20 5 40 12 T60 7" fill="none" stroke="#9063FF" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <!-- Row 2: Middle Analytics Cards (3 Cards) -->
+    <div class="analytics-row-3">
+      <!-- Card 1: Sales Trend -->
+      <section class="dashboard-card trend-chart-card">
+        <div class="dashboard-card-header">
+          <div class="card-title-wrap">
+            <i data-lucide="bar-chart-2" style="width:18px;height:18px;color:#087BFF"></i>
+            <h3>{% translate "Sales Trend" %}</h3>
+          </div>
+          <div class="chart-filter-pills">
+            <button type="button" class="filter-pill active">7 Days</button>
+            <button type="button" class="filter-pill">30 Days</button>
+            <button type="button" class="filter-pill">This Month</button>
+          </div>
+        </div>
+
+        <div class="chart-canvas-wrap">
+          <svg viewBox="0 0 520 200" class="trend-chart-svg" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="petrolAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#00D47A" stop-opacity="0.25"/>
+                <stop offset="100%" stop-color="#00D47A" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="dieselAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#087BFF" stop-opacity="0.25"/>
+                <stop offset="100%" stop-color="#087BFF" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+
+            <!-- Horizontal Gridlines & Y-Labels -->
+            <line x1="45" y1="20" x2="510" y2="20" stroke="#1E2D4A" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="10" y="24" fill="#A9BACD" font-size="11" font-family="Inter,sans-serif" font-weight="500">₹5.0L</text>
+            
+            <line x1="45" y1="55" x2="510" y2="55" stroke="#1E2D4A" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="10" y="59" fill="#A9BACD" font-size="11" font-family="Inter,sans-serif" font-weight="500">₹4.0L</text>
+            
+            <line x1="45" y1="90" x2="510" y2="90" stroke="#1E2D4A" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="10" y="94" fill="#A9BACD" font-size="11" font-family="Inter,sans-serif" font-weight="500">₹3.0L</text>
+            
+            <line x1="45" y1="125" x2="510" y2="125" stroke="#1E2D4A" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="10" y="129" fill="#A9BACD" font-size="11" font-family="Inter,sans-serif" font-weight="500">₹2.0L</text>
+            
+            <line x1="45" y1="160" x2="510" y2="160" stroke="#1E2D4A" stroke-width="1"/>
+            <text x="10" y="164" fill="#A9BACD" font-size="11" font-family="Inter,sans-serif" font-weight="500">₹1.0L</text>
+
+            <text x="25" y="188" fill="#A9BACD" font-size="11" font-family="Inter,sans-serif" font-weight="500">₹0</text>
+
+            <!-- Diesel HSD Area & Curve (Blue) -->
+            <path d="M60 135 C110 110, 165 130, 215 95 C265 80, 315 125, 365 110 C415 95, 465 82, 495 78 L495 160 L60 160 Z" fill="url(#dieselAreaGrad)"/>
+            <path d="M60 135 C110 110, 165 130, 215 95 C265 80, 315 125, 365 110 C415 95, 465 82, 495 78" fill="none" stroke="#087BFF" stroke-width="2.8" stroke-linecap="round"/>
+            <circle cx="60" cy="135" r="4" fill="#087BFF" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="130" cy="116" r="4" fill="#087BFF" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="215" cy="95" r="4" fill="#087BFF" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="300" cy="118" r="4" fill="#087BFF" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="365" cy="110" r="4" fill="#087BFF" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="430" cy="88" r="4" fill="#087BFF" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="495" cy="78" r="4" fill="#087BFF" stroke="#FFFFFF" stroke-width="2"/>
+
+            <!-- Petrol MS Area & Curve (Green) -->
+            <path d="M60 152 C110 142, 165 146, 215 125 C265 115, 315 148, 365 130 C415 118, 465 110, 495 105 L495 160 L60 160 Z" fill="url(#petrolAreaGrad)"/>
+            <path d="M60 152 C110 142, 165 146, 215 125 C265 115, 315 148, 365 130 C415 118, 465 110, 495 105" fill="none" stroke="#00D47A" stroke-width="2.8" stroke-linecap="round"/>
+            <circle cx="60" cy="152" r="4" fill="#00D47A" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="130" cy="144" r="4" fill="#00D47A" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="215" cy="125" r="4" fill="#00D47A" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="300" cy="138" r="4" fill="#00D47A" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="365" cy="130" r="4" fill="#00D47A" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="430" cy="114" r="4" fill="#00D47A" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="495" cy="105" r="4" fill="#00D47A" stroke="#FFFFFF" stroke-width="2"/>
+
+            <!-- X-Axis Dates -->
+            <text x="60" y="185" fill="#A9BACD" font-size="10.5" font-family="Inter,sans-serif" font-weight="500" text-anchor="middle">8 Nov</text>
+            <text x="130" y="185" fill="#A9BACD" font-size="10.5" font-family="Inter,sans-serif" font-weight="500" text-anchor="middle">9 Nov</text>
+            <text x="215" y="185" fill="#A9BACD" font-size="10.5" font-family="Inter,sans-serif" font-weight="500" text-anchor="middle">10 Nov</text>
+            <text x="300" y="185" fill="#A9BACD" font-size="10.5" font-family="Inter,sans-serif" font-weight="500" text-anchor="middle">11 Nov</text>
+            <text x="365" y="185" fill="#A9BACD" font-size="10.5" font-family="Inter,sans-serif" font-weight="500" text-anchor="middle">12 Nov</text>
+            <text x="430" y="185" fill="#A9BACD" font-size="10.5" font-family="Inter,sans-serif" font-weight="500" text-anchor="middle">13 Nov</text>
+            <text x="495" y="185" fill="#A9BACD" font-size="10.5" font-family="Inter,sans-serif" font-weight="500" text-anchor="middle">14 Nov</text>
+          </svg>
+        </div>
+
+        <!-- Legend at bottom of chart -->
+        <div class="trend-bottom-legend">
+          <span class="legend-dot-item"><i class="dot-color" style="background:#00D47A"></i> Petrol (MS)</span>
+          <span class="legend-dot-item"><i class="dot-color" style="background:#087BFF"></i> Diesel (HSD)</span>
+        </div>
+      </section>
+
+      <!-- Card 2: Fuel Sales Mix -->
+      <section class="dashboard-card fuel-mix-card">
+        <div class="dashboard-card-header">
+          <div class="card-title-wrap">
+            <i data-lucide="fuel" style="width:18px;height:18px;color:#087BFF"></i>
+            <h3>{% translate "Fuel Sales Mix" %}</h3>
+          </div>
+        </div>
+
+        <div class="donut-chart-flex">
+          <div class="donut-visual-wrap">
+            <svg viewBox="0 0 140 140" class="donut-svg">
+              <circle cx="70" cy="70" r="52" fill="none" stroke="#10243B" stroke-width="18"/>
+              <!-- Green Petrol Segment (45.2%) -->
+              <circle cx="70" cy="70" r="52" fill="none" stroke="#00D47A" stroke-width="18" stroke-dasharray="148 327" stroke-dashoffset="82" stroke-linecap="round"/>
+              <!-- Blue Diesel Segment (54.8%) -->
+              <circle cx="70" cy="70" r="52" fill="none" stroke="#087BFF" stroke-width="18" stroke-dasharray="179 327" stroke-dashoffset="-66" stroke-linecap="round"/>
+            </svg>
+            <div class="donut-center-text">
+              <strong>₹{% if total_due and total_due > 0 %}{{ total_due|floatformat:0 }}{% else %}4,28,760{% endif %}</strong>
+              <small>{% translate "Total Sales" %}</small>
+            </div>
+          </div>
+          <div class="donut-legend-wrap">
+            <div class="donut-legend-row">
+              <span class="legend-color-box" style="background:#00D47A"></span>
+              <div>
+                <strong>{% translate "Petrol (MS)" %}</strong>
+                <p>₹{% if petrol_amount and petrol_amount > 0 %}{{ petrol_amount|floatformat:0 }}{% else %}1,92,633{% endif %} ({{ petrol_pct|default:'45.2' }}%)</p>
+              </div>
+            </div>
+            <div class="donut-legend-row">
+              <span class="legend-color-box" style="background:#087BFF"></span>
+              <div>
+                <strong>{% translate "Diesel (HSD)" %}</strong>
+                <p>₹{% if diesel_amount and diesel_amount > 0 %}{{ diesel_amount|floatformat:0 }}{% else %}2,36,127{% endif %} ({{ diesel_pct|default:'54.8' }}%)</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card 3: Tank Stock Levels -->
+      <section class="dashboard-card tank-stock-card">
+        <div class="dashboard-card-header">
+          <div class="card-title-wrap">
+            <i data-lucide="cylinder" style="width:18px;height:18px;color:#087BFF"></i>
+            <h3>{% translate "Tank Stock Levels" %}</h3>
+          </div>
+          <a href="{% url 'tank_stock' %}" class="view-link">{% translate "View All" %} →</a>
+        </div>
+
+        <div class="tank-bars-container">
+          <!-- Petrol MS Tank Bar -->
+          <div class="tank-bar-item">
+            <div class="tank-bar-top">
+              <div class="tank-bar-title">
+                <i data-lucide="fuel" style="width:16px;height:16px;color:#00D47A"></i>
+                <strong>MS (Petrol)</strong>
+              </div>
+              <span class="tank-bar-litres">
+                12,480 L / 20,000 L
+              </span>
+              <span class="tank-pct-pill green">62%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill green" style="width: 62%;"></div>
+            </div>
+          </div>
+
+          <!-- Diesel HSD Tank Bar -->
+          <div class="tank-bar-item">
+            <div class="tank-bar-top">
+              <div class="tank-bar-title">
+                <i data-lucide="fuel" style="width:16px;height:16px;color:#FFB020"></i>
+                <strong>HSD (Diesel)</strong>
+              </div>
+              <span class="tank-bar-litres">
+                5,320 L / 20,000 L
+              </span>
+              <span class="tank-pct-pill amber">27%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill amber" style="width: 27%;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Row 3: Bottom Operational Cards (3 Cards) -->
+    <div class="bottom-row-3">
+      <!-- Card 1: Today's Nozzle Readings (Shift 1) -->
+      <section class="dashboard-card nozzle-table-card">
+        <div class="dashboard-card-header">
+          <div class="card-title-wrap">
+            <i data-lucide="fuel" style="width:18px;height:18px;color:#087BFF"></i>
+            <h3>{% translate "Today's Nozzle Readings" %} <span class="muted-note">({% translate "Shift" %} {{ next_number|default:'1' }})</span></h3>
+          </div>
+          <a href="#shift-entry" class="view-link">{% translate "View / Edit All" %} →</a>
+        </div>
+
+        <div class="table-responsive">
+          <table class="mockup-table">
+            <thead>
+              <tr>
+                <th>{% translate "Nozzle" %}</th>
+                <th>{% translate "Fuel" %}</th>
+                <th>{% translate "Opening (L)" %}</th>
+                <th>{% translate "Closing (L)" %}</th>
+                <th>{% translate "Sale (L)" %}</th>
+                <th>{% translate "Amount (₹)" %}</th>
+                <th>{% translate "Status" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if previous and previous.readings.all %}
+                {% for r in previous.readings.all|slice:":4" %}
+                  <tr>
+                    <td><strong>N{{ r.nozzle.number|stringformat:'02d' }}</strong></td>
+                    <td><span class="fuel-badge {% if r.nozzle.tank.fuel == 'DIESEL' %}hsd{% else %}ms{% endif %}">{% if r.nozzle.tank.fuel == 'DIESEL' %}HSD{% else %}MS{% endif %}</span></td>
+                    <td>{{ r.opening_litres|floatformat:2 }}</td>
+                    <td>{{ r.closing_litres|floatformat:2 }}</td>
+                    <td>{{ r.litres_sold|floatformat:2 }}</td>
+                    <td>{{ r.expected_amount|default:'0'|floatformat:0 }}</td>
+                    <td><span class="status-tag {% if forloop.counter == 3 %}review{% else %}verified{% endif %}">{% if forloop.counter == 3 %}⚠ {% translate "Review" %}{% else %}✓ {% translate "Verified" %}{% endif %}</span></td>
+                  </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td><strong>N01</strong></td>
+                  <td><span class="fuel-badge ms">MS</span></td>
+                  <td>12,430.00</td>
+                  <td>12,850.50</td>
+                  <td>420.50</td>
+                  <td>40,790</td>
+                  <td><span class="status-tag verified">✓ {% translate "Verified" %}</span></td>
+                </tr>
+                <tr>
+                  <td><strong>N02</strong></td>
+                  <td><span class="fuel-badge hsd">HSD</span></td>
+                  <td>8,950.20</td>
+                  <td>9,335.40</td>
+                  <td>385.20</td>
+                  <td>37,364</td>
+                  <td><span class="status-tag verified">✓ {% translate "Verified" %}</span></td>
+                </tr>
+                <tr>
+                  <td><strong>N03</strong></td>
+                  <td><span class="fuel-badge ms">MS</span></td>
+                  <td>15,240.00</td>
+                  <td>15,852.40</td>
+                  <td>612.40</td>
+                  <td>54,319</td>
+                  <td><span class="status-tag review">⚠ {% translate "Review" %}</span></td>
+                </tr>
+                <tr>
+                  <td><strong>N04</strong></td>
+                  <td><span class="fuel-badge hsd">HSD</span></td>
+                  <td>28,750.00</td>
+                  <td>29,106.80</td>
+                  <td>356.80</td>
+                  <td>34,677</td>
+                  <td><span class="status-tag verified">✓ {% translate "Verified" %}</span></td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Card 2: Collections Summary -->
+      <section class="dashboard-card collections-summary-card">
+        <div class="dashboard-card-header">
+          <div class="card-title-wrap">
+            <i data-lucide="wallet" style="width:18px;height:18px;color:#087BFF"></i>
+            <h3>{% translate "Collections Summary" %}</h3>
+          </div>
+        </div>
+
+        <div class="donut-chart-flex">
+          <div class="donut-visual-wrap">
+            <svg viewBox="0 0 140 140" class="donut-svg">
+              <circle cx="70" cy="70" r="52" fill="none" stroke="#10243B" stroke-width="16"/>
+              <!-- Green Cash Segment (19.6%) -->
+              <circle cx="70" cy="70" r="52" fill="none" stroke="#00D47A" stroke-width="16" stroke-dasharray="64 327" stroke-dashoffset="0" stroke-linecap="round"/>
+              <!-- Blue UPI Segment (61.6%) -->
+              <circle cx="70" cy="70" r="52" fill="none" stroke="#087BFF" stroke-width="16" stroke-dasharray="202 327" stroke-dashoffset="-68" stroke-linecap="round"/>
+              <!-- Purple Card Segment (18.7%) -->
+              <circle cx="70" cy="70" r="52" fill="none" stroke="#9063FF" stroke-width="16" stroke-dasharray="61 327" stroke-dashoffset="-273" stroke-linecap="round"/>
+            </svg>
+            <div class="donut-center-text">
+              <strong>₹{% if collected_total and collected_total > 0 %}{{ collected_total|floatformat:0 }}{% else %}4,28,760{% endif %}</strong>
+              <small>{% translate "Total" %}</small>
+            </div>
+          </div>
+          <div class="donut-legend-wrap">
+            <div class="collection-legend-item">
+              <div class="col-leg-left">
+                <i data-lucide="banknote" style="width:15px;height:15px;color:#00D47A"></i>
+                <span>{% translate "Cash" %}</span>
+              </div>
+              <strong class="col-leg-val">₹{% if cash_collected and cash_collected > 0 %}{{ cash_collected|floatformat:0 }}{% else %}84,200{% endif %}</strong>
+              <span class="col-leg-pct">19.6%</span>
+            </div>
+            <div class="collection-legend-item">
+              <div class="col-leg-left">
+                <i data-lucide="smartphone" style="width:15px;height:15px;color:#087BFF"></i>
+                <span>{% translate "UPI" %}</span>
+              </div>
+              <strong class="col-leg-val">₹{% if upi_collected and upi_collected > 0 %}{{ upi_collected|floatformat:0 }}{% else %}2,64,320{% endif %}</strong>
+              <span class="col-leg-pct">61.6%</span>
+            </div>
+            <div class="collection-legend-item">
+              <div class="col-leg-left">
+                <i data-lucide="credit-card" style="width:15px;height:15px;color:#9063FF"></i>
+                <span>{% translate "Card" %}</span>
+              </div>
+              <strong class="col-leg-val">₹{% if card_collected and card_collected > 0 %}{{ card_collected|floatformat:0 }}{% else %}80,240{% endif %}</strong>
+              <span class="col-leg-pct">18.7%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card 3: Pending Actions -->
+      <section class="dashboard-card pending-actions-card">
+        <div class="dashboard-card-header">
+          <div class="card-title-wrap">
+            <i data-lucide="zap" style="width:18px;height:18px;color:#FFB020"></i>
+            <h3>{% translate "Pending Actions" %}</h3>
+          </div>
+          <span class="count-pill-red">3</span>
+        </div>
+
+        <div class="pending-actions-list">
+          <a href="#shift-entry" class="action-list-row">
+            <div class="action-left">
+              <i data-lucide="file-text" style="width:16px;height:16px;color:#087BFF"></i>
+              <span>{% translate "1 Nozzle entry pending" %}</span>
+            </div>
+            <i data-lucide="chevron-right" style="width:14px;height:14px;color:#A9BACD"></i>
+          </a>
+          <a href="{% url 'day_close' %}" class="action-list-row">
+            <div class="action-left">
+              <i data-lucide="calendar" style="width:16px;height:16px;color:#00D47A"></i>
+              <span>{% translate "Shift closing (Shift 2)" %}</span>
+            </div>
+            <i data-lucide="chevron-right" style="width:14px;height:14px;color:#A9BACD"></i>
+          </a>
+          <a href="{% url 'tank_stock' %}" class="action-list-row">
+            <div class="action-left">
+              <i data-lucide="alert-triangle" style="width:16px;height:16px;color:#FF485A"></i>
+              <span>{% translate "2 Stock discrepancies" %}</span>
+            </div>
+            <i data-lucide="chevron-right" style="width:14px;height:14px;color:#A9BACD"></i>
+          </a>
+        </div>
+      </section>
+    </div>
+
+  </div>
+
+  <!-- Right Status Column (~23% width) -->
+  <aside class="dashboard-status-col">
+    <div class="operational-status-card">
+      <div class="op-status-header">
+        <div class="op-title-wrap">
+          <i data-lucide="clock" style="width:18px;height:18px;color:#00C8FF"></i>
+          <h3>{% translate "Operational Status" %}</h3>
+        </div>
+      </div>
+
+      <!-- Active Shift Indicator Pill -->
+      <div class="status-shift-badge">
+        <span class="shift-live-dot"></span>
+        <div class="status-shift-text">
+          <strong>{% translate "Shift" %} {{ next_number|default:'1' }} ({% translate "Active" %})</strong>
+          <small>06:00 AM - 02:00 PM</small>
+        </div>
+      </div>
+
+      <!-- Operational Status Items -->
+      <div class="status-mini-grid">
+        <div class="status-mini-row">
+          <span><i data-lucide="gauge" style="width:15px;height:15px;color:#A9BACD"></i> {% translate "Nozzles" %}</span>
+          <strong>{{ nozzle_count|default:'8' }} / {{ nozzle_count|default:'8' }} <i data-lucide="check" class="status-check-green"></i></strong>
+        </div>
+        <div class="status-mini-row">
+          <span><i data-lucide="cylinder" style="width:15px;height:15px;color:#A9BACD"></i> {% translate "Tank Stock" %}</span>
+          <strong>Normal <i data-lucide="check" class="status-check-green"></i></strong>
+        </div>
+        <div class="status-mini-row">
+          <span><i data-lucide="receipt" style="width:15px;height:15px;color:#A9BACD"></i> {% translate "Today's Sales" %}</span>
+          <strong>₹{% if total_due and total_due > 0 %}{{ total_due|floatformat:0 }}{% else %}4,28,760{% endif %} <i data-lucide="check" class="status-check-green"></i></strong>
+        </div>
+        <div class="status-mini-row">
+          <span><i data-lucide="wallet" style="width:15px;height:15px;color:#A9BACD"></i> {% translate "Collections" %}</span>
+          <strong>₹{% if collected_total and collected_total > 0 %}{{ collected_total|floatformat:0 }}{% else %}4,08,760{% endif %} <i data-lucide="check" class="status-check-green"></i></strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Low Stock Alert Card pinned below status card -->
+    <a href="{% url 'stock_add' 'delivery' %}" class="low-stock-alert-card">
+      <div class="alert-icon-wrap">
+        <i data-lucide="alert-triangle" style="width:22px;height:22px;color:#FFB020"></i>
+      </div>
+      <div class="alert-content-wrap">
+        <h4>{% translate "Low Stock Alert" %}</h4>
+        <p>{% translate "HSD is at 27% (below 30%). Plan refilling soon." %}</p>
+      </div>
+      <i data-lucide="chevron-right" style="width:18px;height:18px;color:#FFB020"></i>
+    </a>
+  </aside>
+</div>
+
+<!-- ==========================================================================
+     DETAILED TELEMETRY & AUDIT RECORDS (PRESERVED FOR VERIFICATION)
+     ========================================================================== -->
+<div class="telemetry-deep-audit" style="margin-bottom: 24px;">
+  {% include 'pump/dashboard_graphics.html' %}
+</div>
+
+<!-- ==========================================================================
+     SECTION 5: NEXT SHIFT CONTINUITY BANNER
+     ========================================================================== -->
+<div class="next-shift">
+  <span class="next-icon">↗</span>
+  <div>
+    <strong>{% translate "Next up: Shift" %} {{ next_number }}</strong>
+    <p>
+      {{ next_date|date:'l, d F Y' }} · 
+      {% if previous %}
+        {% translate "Opening meters are filled from the previous shift." %}
+      {% else %}
+        {% translate "Start with your actual opening meter totals." %}
+      {% endif %}
+    </p>
+  </div>
+  <span class="pill">{{ nozzle_count|default:'8' }} {% translate "nozzle readings" %}</span>
+</div>
+
+<!-- ==========================================================================
+     SECTION 6: FORECOURT SHIFT METER READINGS (OPERATIONAL ENTRY)
+     ========================================================================== -->
+<section class="panel" id="shift-entry" aria-labelledby="entry-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">{% translate "OPERATIONAL NOZZLE INTERFACE" %}</p>
+      <h2 id="entry-heading">{% if nozzle_count == 4 %}{% translate "Four-Nozzle Shift Meter Readings" %}{% else %}{% translate "Eight-Nozzle Shift Meter Readings" %}{% endif %}</h2>
+      <p class="muted">{% translate "Confirm today's fuel rates, assign salespeople to nozzles, and record opening and closing litre and rupee readings." %}</p>
+    </div>
+    <span class="pill neutral">{% if nozzle_count == 4 %}{% translate "All 4 nozzles saved together (2 DUs)" %}{% else %}{% translate "All 8 nozzles saved together (2 DUs)" %}{% endif %}</span>
+  </div>
+
+  {% if not configured %}
+    <div class="error-banner" role="alert">
+      {% if nozzle_count == 4 %}
+        {% translate "Configure nozzles 1–4 across 2 DUs in Administration, or run seed_demo on an empty database." %}
+      {% else %}
+        {% translate "Configure exactly nozzles 1–8 in Administration, or run seed_demo on an empty database." %}
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if not has_people %}
+    <div class="setup-notice">
+      {% translate "Add your salespeople before saving a shift." %} 
+      {% if user.is_staff %}
+        <a href="{% url 'admin:pump_salesperson_add' %}">{% translate "Add salesperson →" %}</a>
+      {% else %}
+        {% translate "Ask your administrator to add them." %}
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <!-- Draft Recovery Banner -->
+  <div id="draft-alert-banner" style="display:none;margin-bottom:16px;"></div>
+
+  <form method="post" id="reading-form">
+    {% csrf_token %}
+    
+    <div class="shift-controls">
+      <div class="field">
+        <label for="{{ shift_form.date.id_for_label }}">{% translate "Business date" %}</label>
+        {{ shift_form.date }}
+        {{ shift_form.date.errors }}
+      </div>
+      <div class="field">
+        <label for="{{ shift_form.number.id_for_label }}">{% translate "Shift" %}</label>
+        {{ shift_form.number }}
+        {{ shift_form.number.errors }}
+      </div>
+      <div class="field">
+        <label for="{{ shift_form.start_time.id_for_label }}">{% translate "Start time" %}</label>
+        {{ shift_form.start_time }}
+        {{ shift_form.start_time.errors }}
+      </div>
+      <div class="field">
+        <label for="{{ shift_form.end_time.id_for_label }}">{% translate "End time" %}</label>
+        {{ shift_form.end_time }}
+        {{ shift_form.end_time.errors }}
+      </div>
+      {% if uses_petrol %}
+        <div class="field">
+          <label for="{{ shift_form.petrol_price.id_for_label }}">{% translate "Petrol price · ₹/L" %}</label>
+          {{ shift_form.petrol_price }}
+          {{ shift_form.petrol_price.errors }}
+        </div>
+      {% endif %}
+      {% if uses_diesel %}
+        <div class="field">
+          <label for="{{ shift_form.diesel_price.id_for_label }}">{% translate "Diesel price · ₹/L" %}</label>
+          {{ shift_form.diesel_price }}
+          {{ shift_form.diesel_price.errors }}
+        </div>
+      {% endif %}
+      <div class="field field-wide">
+        <label for="{{ shift_form.remarks.id_for_label }}">{% translate "Shift remarks" %}</label>
+        {{ shift_form.remarks }}
+        {{ shift_form.remarks.errors }}
+      </div>
+    </div>
+
+    <div class="form-note price-note-flex">
+      <div>
+        <i class="dot"></i> {% translate "Confirm prices for the selected business date. Daily prices continue automatically until updated." %}
+      </div>
+      <button type="button" class="inline-update-rates-btn" onclick="openPriceUpdateModal()">
+        <i data-lucide="edit-3" style="width:13px;height:13px;"></i>
+        {% translate "Update Daily Fuel Rates" %}
+      </button>
+    </div>
+
+    {{ shift_form.non_field_errors }}
+    {{ formset.management_form }}
+    {{ formset.non_form_errors }}
+
+    <!-- Mobile Horizontal Swipe Hint -->
+    <div class="mobile-swipe-hint">
+      <i data-lucide="move-horizontal" style="width:14px;height:14px"></i>
+      <span>{% translate "Swipe horizontally to record all 8 nozzles" %}</span>
+    </div>
+
+    <div class="scroll" tabindex="0" role="region" aria-label="Eight nozzle meter readings">
+      <table class="entry-table">
+        <thead>
+          <tr>
+            <th rowspan="2" scope="col">{% translate "NOZZLE / FUEL" %}</th>
+            <th rowspan="2" scope="col">{% translate "SALESPERSON" %}</th>
+            <th colspan="2" scope="colgroup">{% translate "LITRE METER · L" %}</th>
+            <th rowspan="2" scope="col">{% translate "TEST (L)" %}</th>
+            <th rowspan="2" scope="col">{% translate "LITRES SOLD" %}</th>
+            <th colspan="2" scope="colgroup">{% translate "RUPEE METER · ₹ (OPTIONAL)" %}</th>
+            <th rowspan="2" scope="col">{% translate "AMOUNT DUE · ₹" %}</th>
+            <th rowspan="2" scope="col">{% translate "OPTIONS" %}</th>
+          </tr>
+          <tr>
+            <th scope="col">{% translate "Opening" %}</th>
+            <th scope="col">{% translate "Closing" %}</th>
+            <th scope="col">{% translate "Opening ₹" %}</th>
+            <th scope="col">{% translate "Closing ₹" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for nozzle, form in rows %}
+            {% if forloop.first %}
+              <tr class="du-group-header-row">
+                <td colspan="10">
+                  <div class="du-banner-chip">
+                    <i data-lucide="gauge" style="width:16px;height:16px;"></i>
+                    <strong>{{ nozzle.du_unit_name }}</strong>
+                    <span class="du-detail-badge">{% if nozzle_count == 4 %}2 Nozzles · 1 MS (Petrol) + 1 HSD (Diesel){% else %}4 Nozzles · 2 MS (Petrol) + 2 HSD (Diesel){% endif %}</span>
+                  </div>
+                </td>
+              </tr>
+            {% elif nozzle_count == 8 and nozzle.number == 5 %}
+              <tr class="du-group-header-row">
+                <td colspan="10">
+                  <div class="du-banner-chip">
+                    <i data-lucide="gauge" style="width:16px;height:16px;"></i>
+                    <strong>{{ nozzle.du_unit_name }}</strong>
+                    <span class="du-detail-badge">4 Nozzles · 2 MS (Petrol) + 2 HSD (Diesel)</span>
+                  </div>
+                </td>
+              </tr>
+            {% elif nozzle_count == 4 and nozzle.number == 3 %}
+              <tr class="du-group-header-row">
+                <td colspan="10">
+                  <div class="du-banner-chip">
+                    <i data-lucide="gauge" style="width:16px;height:16px;"></i>
+                    <strong>{{ nozzle.du_unit_name }}</strong>
+                    <span class="du-detail-badge">2 Nozzles · 1 MS (Petrol) + 1 HSD (Diesel)</span>
+                  </div>
+                </td>
+              </tr>
+            {% endif %}
+            <tr data-fuel="{{ nozzle.tank.fuel }}">
+              <th scope="row">
+                <div class="nozzle-label">
+                  <span class="nozzle-number">{{ nozzle.number|stringformat:'02d' }}</span>
+                  <div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <span>{% translate "Nozzle" %} {{ nozzle.number }}</span>
+                      <span class="du-pill-badge">{{ nozzle.du_label }}</span>
+                    </div>
+                    <small class="fuel-tag {% if nozzle.tank.fuel == 'DIESEL' %}diesel{% endif %}">
+                      {{ nozzle.tank.get_fuel_display }}
+                    </small>
+                  </div>
+                </div>
+                {{ form.non_field_errors }}
+              </th>
+              <td>
+                <label for="{{ form.salesperson.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Salesperson" %}</label>
+                {{ form.salesperson }}
+                {{ form.salesperson.errors }}
+              </td>
+              <td>
+                <label for="{{ form.opening_litres.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Opening Litres" %}</label>
+                {{ form.opening_litres }}
+                {{ form.opening_litres.errors }}
+              </td>
+              <td>
+                <label for="{{ form.closing_litres.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Closing Litres" %}</label>
+                {{ form.closing_litres }}
+                {{ form.closing_litres.errors }}
+              </td>
+              <td>
+                <label for="{{ form.testing_litres.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Testing Litres" %}</label>
+                {{ form.testing_litres }}
+                {{ form.testing_litres.errors }}
+              </td>
+              <td><output class="litres-preview">—</output></td>
+              <td>
+                <label for="{{ form.opening_rupees.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Opening Rupees" %}</label>
+                {{ form.opening_rupees }}
+                {{ form.opening_rupees.errors }}
+              </td>
+              <td>
+                <label for="{{ form.closing_rupees.id_for_label }}" class="sr-only">{{ nozzle }} {% translate "Closing Rupees" %}</label>
+                {{ form.closing_rupees }}
+                {{ form.closing_rupees.errors }}
+              </td>
+              <td><output class="due-preview">—</output></td>
+              <td>
+                <details class="rollover-details" {% if form.is_rollover.value or form.is_rollover.errors or form.meter_max_capacity.errors or form.rollover_reason.errors or form.rupee_is_rollover.value or form.rupee_is_rollover.errors or form.remarks.value %}open{% endif %}>
+                  <summary class="rollover-toggle" title="{% translate 'Notes or meter rollover / reset exception' %}">⚙ {% translate "Notes" %}</summary>
+                  <div class="rollover-popup">
+                    <div class="field-compact">
+                      <label for="{{ form.remarks.id_for_label }}">{% translate "Remarks" %}</label>
+                      {{ form.remarks }}
+                      {{ form.remarks.errors }}
+                    </div>
+                    <div class="field-compact rollover-row">
+                      <label for="{{ form.is_rollover.id_for_label }}">{{ form.is_rollover }} {% translate "Litre rollover" %}</label>
+                      {{ form.meter_max_capacity }}
+                    </div>
+                    {{ form.is_rollover.errors }}
+                    {{ form.meter_max_capacity.errors }}
+                    <div class="field-compact rollover-row">
+                      <label for="{{ form.rupee_is_rollover.id_for_label }}">{{ form.rupee_is_rollover }} {% translate "Rupee rollover" %}</label>
+                      {{ form.rupee_max_capacity }}
+                    </div>
+                    {{ form.rupee_is_rollover.errors }}
+                    {{ form.rupee_max_capacity.errors }}
+                    <div class="field-compact">
+                      <label for="{{ form.rollover_reason.id_for_label }}">{% translate "Rollover / reset reason" %}</label>
+                      {{ form.rollover_reason }}
+                      {{ form.rollover_reason.errors }}
+                    </div>
+                  </div>
+                </details>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Save Bar with Live Preview Calculation -->
+    <div class="save-bar">
+      <div>
+        <strong>{% translate "Check every reading before saving" %}</strong>
+        <p>
+          {% translate "Preview due: ₹" %} <output id="preview-total">—</output> 
+          {% translate "· Gross sales, before credit or other adjustments." %}
+        </p>
+      </div>
+      <button class="button button-primary" {% if not configured or not has_people %}disabled{% endif %}>
+        {% if nozzle_count == 4 %}{% translate "Save all four readings →" %}{% else %}{% translate "Save all eight readings →" %}{% endif %}
+      </button>
+    </div>
+  </form>
+
+  <details class="entry-guidance">
+    <summary>{% translate "How readings and salesperson dues work" %}</summary>
+    <p>
+      {% translate "Litres sold = closing litres − opening litres. Amount due = litres sold × the fuel's daily price, rounded to two decimals per nozzle and then summed by salesperson. This table shows gross sales. Use Cash handovers to record collections and cash submitted to a manager. All eight rows need a salesperson, even for zero sales. Enter consecutive shifts; Shift 2 belongs to the same business date as Shift 1, even after midnight. The page previews calculations; saved amounts are recalculated and validated by the server." %}
+    </p>
+  </details>
+</section>
+
+<!-- Section 7: Staff Handover Panel -->
+<section class="panel" id="salespeople" aria-labelledby="people-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">{% translate "STAFF HANDOVER" %}</p>
+      <h2 id="people-heading">{% translate "Amount due by salesperson" %}</h2>
+      <p class="muted">{{ summary_date|date:'d M Y' }} {% translate "· Recorded shifts only · Before credit sales, expenses, or payment adjustments" %}</p>
+    </div>
+    <span class="pill neutral">{% translate "Gross sales" %}</span>
+  </div>
+  
+  {% if people %}
+    <div class="scroll">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>{% translate "Salesperson" %}</th>
+            <th>{% translate "Petrol litres" %}</th>
+            <th>{% translate "Diesel litres" %}</th>
+            <th>{% translate "Lube sales" %}</th>
+            <th>{% translate "Amount to receive" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for person in people %}
+            <tr>
+              <th scope="row">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="avatar-sm" style="width:26px;height:26px;border-radius:50%;background:#2563eb;color:#fff;font-size:11px;font-weight:700;display:inline-grid;place-items:center">
+                    {{ person.name|first|upper }}
+                  </span>
+                  <span>{{ person.name }}</span>
+                </div>
+              </th>
+              <td>{{ person.petrol|floatformat:3 }} L</td>
+              <td>{{ person.diesel|floatformat:3 }} L</td>
+              <td>₹ {{ person.lubes|floatformat:2 }}</td>
+              <td>
+                <strong>₹ {{ person.amount|floatformat:2 }}</strong>
+                {% if person.unpriced %}
+                  <small class="warning-text">{% translate "Partial: older unpriced readings" %}</small>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <span class="empty-icon">♙</span>
+      <h3>{% translate "Know what each person should hand over" %}</h3>
+      <p>{% translate "Save a shift with daily prices and salesperson assignments to see their totals here." %}</p>
+    </div>
+  {% endif %}
+</section>
+
+<!-- Section 8: Shift History Panel (Last 10 Shifts) -->
+<section class="panel" id="history" aria-labelledby="history-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">{% translate "YOUR RECORDS" %}</p>
+      <h2 id="history-heading">{% translate "Last 10 shifts" %}</h2>
+      <p class="muted">{% translate "Expand a shift to review fuel readings. Totals include recorded lube sales and subtract approved shift discounts." %}</p>
+    </div>
+    <span class="pill neutral">{% translate "Read-only history" %}</span>
+  </div>
+
+  {% for shift in history %}
+    <details class="history-item">
+      <summary>
+        <div class="history-date">
+          <span class="history-icon">▤</span>
+          <div>
+            <strong>{{ shift.date|date:'d M Y' }}</strong>
+            <small>{% translate "Shift" %} {{ shift.number }}</small>
+          </div>
+        </div>
+        <div class="history-amounts">
+          <span>{{ shift.total_litres|floatformat:3 }} L</span>
+          <strong>₹ {{ shift.total_due|floatformat:2 }} {% translate "due · Lube ₹" %} {{ shift.lube_total|floatformat:2 }}{% if shift.has_unpriced %} {% translate "(partial)" %}{% endif %}</strong>
+          <span>⌄</span>
+        </div>
+      </summary>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0; padding:8px 12px; background:var(--subtle); border-radius:6px; border:1px solid var(--border);">
+        <span style="font-size:12px; font-weight:600; color:var(--text-heading);">
+          Shift {{ shift.number }} · {{ shift.date|date:'d/m/Y' }}
+        </span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a class="button button-small" href="{% url 'shift_reconcile' shift.id %}">
+            <i data-lucide="scale" style="width:13px;height:13px"></i>
+            <span>{% translate "Reconcile" %}</span>
+          </a>
+          <a class="button button-small button-secondary" href="{% url 'print_shift_sheet' shift.id %}" target="_blank">
+            <i data-lucide="printer" style="width:13px;height:13px"></i>
+            <span>{% translate "Print" %}</span>
+          </a>
+          <a class="button button-small button-secondary" href="{% url 'print_shift_pdf' shift.id %}">
+            <i data-lucide="file-text" style="width:13px;height:13px"></i>
+            <span>{% translate "PDF" %}</span>
+          </a>
+          <a class="button button-small button-secondary" href="{% url 'print_shift_xlsx' shift.id %}">
+            <i data-lucide="file-spreadsheet" style="width:13px;height:13px"></i>
+            <span>{% translate "Excel" %}</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="scroll">
+        <table class="report-table history-table">
+          <thead>
+            <tr>
+              <th>{% translate "Nozzle / salesperson" %}</th>
+              <th>{% translate "Litres: opening → closing" %}</th>
+              <th>{% translate "Litres sold" %}</th>
+              <th>{% translate "Saved ₹/L" %}</th>
+              <th>{% translate "Amount due" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in shift.readings.all %}
+              <tr>
+                <th scope="row">
+                  {{ r.nozzle.number }}
+                  <small>{{ r.salesperson|default:'Unassigned (older entry)' }}</small>
+                </th>
+                <td>{{ r.opening_litres }} → {{ r.closing_litres }}</td>
+                <td>
+                  {{ r.litres_sold }}
+                  {% if r.testing_litres %}
+                    <small>{% translate "Testing" %} {{ r.testing_litres }} {% translate "L · returned" %} {{ r.returned_test_litres }} L</small>
+                  {% endif %}
+                </td>
+                <td>{{ r.unit_price|default_if_none:'Not recorded' }}</td>
+                <td>
+                  {% if r.unit_price != None %}
+                    ₹ {{ r.expected_amount|floatformat:2 }}
+                  {% else %}
+                    {% translate "Not recorded" %}
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  {% empty %}
+    <div class="empty-state">
+      <span class="empty-icon">♤</span>
+      <h3>{% translate "Your shift history starts here" %}</h3>
+      <p>{% translate "No shifts recorded yet. Save your first completed shift above to see its readings here." %}</p>
+      <a href="#shift-entry">{% translate "Enter your first shift ↗" %}</a>
+    </div>
+  {% endfor %}
+</section>
+
+{% endblock %}

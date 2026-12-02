@@ -1,15 +1,409 @@
 {% extends 'pump/base.html' %}{% load i18n interface %}{% load l10n %}{% block content %}
-<div class="page-heading"><div><p class="eyebrow">{{ shift }}</p><h1>{{ person }} {% translate "· Shift handover" %}</h1><p class="subheading">{% translate "Record collections and cash submitted to the receiving manager." %}</p></div><a class="button button-secondary" href="{% url 'handovers' %}?shift={{ shift.pk }}">{% translate "← All handovers" %}</a></div>
-{% if source_error and not record %}<div class="error-banner" role="alert">{{ source_error }}</div>{% endif %}
-{% if record %}
-<section class="panel"><div class="panel-heading"><div><p class="eyebrow">{% translate "SAVED HANDOVER" %}</p><h2>{% translate "Cash submission receipt" %}</h2><p class="muted">{% translate "Recorded" %} {{ record.created_at|date:'d M Y, H:i' }} {% translate "by" %} {{ record.recorded_by }}</p></div><span class="status-tag {{ record.status|lower }}">{{ record.status }}</span></div><div class="receipt-grid"><div><span>{% translate "Cash submitted to" %}</span><a href="{% url 'manager_detail' record.submitted_to_id %}">{{ record.submitted_to }}</a></div><div><span>{% translate "Bill" %} {{ record.number|default:"Legacy receipt" }}</span></div><div><span>{% translate "Net sales after discounts + other income" %}</span><strong>₹ {{ record.expected_sales|floatformat:2 }}</strong></div><div><span>{% translate "Card collections" %}</span><strong>₹ {{ record.card|floatformat:2 }}</strong></div><div><span>{% translate "Paytm for Business" %}</span><strong>₹ {{ record.paytm_business|floatformat:2 }}</strong></div><div><span>{% translate "PhonePe Business" %}</span><strong>₹ {{ record.phonepe_business|floatformat:2 }}</strong></div>{% if record.upi %}<div><span>{% translate "Earlier UPI (provider not recorded)" %}</span><strong>₹ {{ record.upi|floatformat:2 }}</strong></div>{% endif %}<div><span>{% translate "Total UPI collections" %}</span><strong>₹ {{ record.total_upi|floatformat:2 }}</strong></div><div><span>{% translate "Debtor / credit sales" %}</span><strong>₹ {{ record.credit_sales|floatformat:2 }}</strong></div><div><span>{% translate "Expenses from shift cash" %}</span><strong>₹ {{ record.expenses|floatformat:2 }}</strong></div><div><span>{% translate "Net cash float / office receipts / returns" %}</span><strong>₹ {{ record.cash_adjustment|floatformat:2 }}</strong></div><div><span>{% translate "Expected cash" %}</span><strong>₹ {{ record.expected_cash|floatformat:2 }}</strong></div><div><span>{% translate "Cash submitted" %}</span><strong>₹ {{ record.cash_received|floatformat:2 }}</strong></div><div><span>{{ record.status }} {% translate "amount" %}</span><strong>₹ {{ record.difference_amount|floatformat:2 }}</strong></div><div><span>{% translate "Collections (cash + card + UPI)" %}</span><strong>₹ {{ record.total_collections|floatformat:2 }}</strong></div></div>{% if record.notes %}<div class="saved-notes"><strong>{% translate "References and explanation" %}</strong><p>{{ record.notes|linebreaksbr }}</p></div>{% endif %}<div class="form-note">{% translate "This receipt is read-only. It records your entry; it does not confirm a bank deposit or manager approval." %}</div></section>
-{% elif form %}
-<div class="metrics handover-metrics"><article class="metric"><div class="metric-label">{% translate "Net sales after discounts" %}<span class="metric-icon blue">₹</span></div><p class="metric-value">₹ {{ summary.amount|floatformat:2 }}</p><p class="metric-foot">{% translate "Gross Rs" %} {{ summary.gross_amount|floatformat:2 }} {% translate "minus discounts Rs" %} {{ summary.discount_amount|floatformat:2 }}</p></article><article class="metric"><div class="metric-label">{% translate "Petrol sold" %}<span class="metric-icon teal">◈</span></div><p class="metric-value">{{ summary.petrol_litres|floatformat:3 }} <small>L</small></p><p class="metric-foot">{% translate "Petrol nozzles assigned to this person" %}</p></article><article class="metric"><div class="metric-label">{% translate "Diesel sold" %}<span class="metric-icon amber">◈</span></div><p class="metric-value">{{ summary.diesel_litres|floatformat:3 }} <small>L</small></p><p class="metric-foot">{% translate "Diesel nozzles assigned to this person" %}</p></article><article class="metric"><div class="metric-label">{% translate "Lube sales" %}<span class="metric-icon violet">₹</span></div><p class="metric-value">₹ {{ summary.lube_amount|floatformat:2 }}</p><p class="metric-foot">{% translate "Product quantities and rates recorded separately" %}</p></article><article class="metric"><div class="metric-label">{% translate "Cash expected" %}<span class="metric-icon amber">₹</span></div><p class="metric-value">₹ <output id="expected-cash-preview">—</output></p><p class="metric-foot">{% translate "After noncash sales and expenses" %}</p></article></div>
-<div class="explainer">{% translate "Net cash movements: ₹" %} {{ cash_adjustment|floatformat:2 }} {% translate "· Other income: ₹" %} {{ summary.income_amount|floatformat:2 }}{% translate ". Digital fields use transaction totals when present." %}</div><section class="panel"><div class="panel-heading"><div><p class="eyebrow">{% translate "COLLECTION DETAILS" %}</p><h2>{% translate "Where did the sales amount go?" %}</h2><p class="muted">{% translate "Enter rupee amounts to two decimals. Use 0 where a collection type does not apply." %}</p></div></div>{% if not has_managers %}<div class="setup-notice">{% translate "Add a receiving manager before recording a handover." %} {% if perms.pump.add_managerprofile %}<a href="{% url 'manager_add' %}">{% translate "Create manager profile →" %}</a>{% else %}{% translate "Ask your administrator to add a manager." %}{% endif %}</div>{% endif %}
-<div class="ledger-guidance">{% translate "Debtor and expense totals come from linked records." %} <a href="{% url 'credit_sale_add' %}?shift={{ shift.pk }}&amp;salesperson={{ person.pk }}">{% translate "＋ Record credit sale" %}</a> · <a href="{% url 'expense_add' %}?shift={{ shift.pk }}&amp;salesperson={{ person.pk }}">{% translate "＋ Record shift-cash expense" %}</a> · <a href="{% url 'lube_sale_add' %}?shift={{ shift.pk }}&amp;salesperson={{ person.pk }}">{% translate "＋ Record lube sale" %}</a></div><form method="post" id="handover-form" data-expected-sales="{{ summary.amount|unlocalize }}" data-cash-adjustment="{{ cash_adjustment|unlocalize }}">{% csrf_token %}{{ form.non_field_errors }}<div class="handover-fields">{% for field in form %}<div class="field {% if field.name == 'notes' or field.name == 'submitted_to' %}wide-field{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label|ui }}</label>{{ field }}{{ field.errors }}{% if field.name == 'submitted_to' %}<small>{% translate "Choose the person who actually received the cash." %}</small>{% elif field.name == 'expenses' %}<small>{% translate "Total of linked shift-cash expense vouchers. Station/bank expenses are not deducted here." %}</small>{% elif field.name == 'credit_sales' %}<small>{% translate "Total of credit sales linked to this shift and salesperson. Add or review records before handover." %}</small>{% elif field.name == 'notes' %}<small>{% translate "Required for credit, expenses, shortages or excess. Include slip/voucher references." %}</small>{% endif %}</div>{% endfor %}</div>
-<div class="reconcile-strip"><div><strong>{% translate "Handover preview" %}</strong><p id="handover-balance" role="status" aria-live="polite">{% translate "Enter collections to reconcile this shift." %}</p></div><span class="pill neutral">{% translate "Calculated from recorded sales" %}</span></div><div class="save-bar"><div><strong>{% translate "Check the amounts and receiving manager" %}</strong><p>{% translate "Saving creates a read-only receipt. This does not move money." %}</p></div><button class="button" {% if not has_managers %}disabled{% endif %}>{% translate "Record cash handover →" %}</button></div></form></section>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{{ shift }}</p>
+    <h1>{{ person }} {% translate "· Shift handover" %}</h1>
+    <p class="subheading">{% translate "Record collections and cash submitted to the receiving manager." %}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;align-items:center;">
+    <a class="button button-secondary" href="{% url 'handovers' %}?shift={{ shift.pk }}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
+      {% translate "← All handovers" %}
+    </a>
+  </div>
+</div>
+
+{% if source_error and not record %}
+<div class="error-banner" role="alert" style="margin-bottom:20px;padding:14px 18px;border-radius:8px;background:rgba(239, 68, 68, 0.1);border:1px solid var(--danger);color:var(--danger);font-weight:600;">
+  {{ source_error }}
+</div>
 {% endif %}
-{% if legacy_adjustments %}<div class="setup-notice">{% translate "Earlier handover credit/expense totals are preserved. No customer accounts or expense vouchers have been invented for those historical amounts." %}</div>{% endif %}
-{% if linked.credits or linked.expenses %}<section class="panel"><div class="panel-heading"><div><h2>{% translate "Linked credit sales and expenses" %}</h2><p class="muted">{% translate "Included once in the handover totals." %}</p></div></div><div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Type" %}</th><th>{% translate "Reference" %}</th><th>{% translate "Customer / description" %}</th><th>{% translate "Amount" %}</th></tr></thead><tbody>{% for entry in linked.credits %}<tr><th>{% translate "Credit sale" %}</th><td>{{ entry.reference }}</td><td><a href="{% url 'debtor_detail' entry.debtor_id %}">{{ entry.debtor }}</a></td><td>₹ {{ entry.amount|floatformat:2 }}</td></tr>{% endfor %}{% for entry in linked.expenses %}<tr><th>{% translate "Shift-cash expense" %}</th><td>{{ entry.voucher }}</td><td>{{ entry.description }}</td><td>₹ {{ entry.amount|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
-{% if summary.lube_sales %}<section class="panel"><div class="panel-heading"><h2>{% translate "Lube sales included in this handover" %}</h2></div><div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Product" %}</th><th>{% translate "Quantity" %}</th><th>{% translate "Saved rate" %}</th><th>{% translate "Amount" %}</th></tr></thead><tbody>{% for sale in summary.lube_sales %}<tr><th>{{ sale.product.name }}</th><td>{{ sale.quantity }} {{ sale.product.get_unit_display }}</td><td>₹ {{ sale.unit_price|floatformat:2 }}</td><td>₹ {{ sale.amount|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}{% if summary %}<details class="panel source-readings"><summary>{% translate "View the nozzle readings behind this amount" %}</summary><div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Nozzle" %}</th><th>{% translate "Litres sold" %}</th><th>{% translate "Saved rate · ₹/L" %}</th><th>{% translate "Sales amount" %}</th></tr></thead><tbody>{% for r in summary.readings %}<tr><th>{{ r.nozzle.number }}</th><td>{{ r.litres_sold }}</td><td>{{ r.unit_price }}</td><td>₹ {{ r.expected_amount|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
+
+{% if record %}
+<!-- Saved Read-Only Receipt Card -->
+<section class="panel" style="margin-bottom:24px;">
+  <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--border);padding-bottom:16px;">
+    <div>
+      <p class="eyebrow">{% translate "SAVED HANDOVER" %}</p>
+      <h2>{% translate "Cash submission receipt" %}</h2>
+      <p class="muted">{% translate "Recorded" %} {{ record.created_at|date:'d M Y, H:i' }} {% translate "by" %} {{ record.recorded_by }}</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="status-tag {{ record.status|lower }}">{{ record.status }}</span>
+      {% if user.is_superuser %}
+      <a href="{% url 'admin_handover_edit' record.pk %}" class="button" style="background:#F59E0B;color:#050D18;font-weight:700;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:0.85rem;">
+        <i data-lucide="edit-3" style="width:14px;height:14px;"></i>
+        {% translate "Admin Edit" %}
+      </a>
+      <a href="{% url 'admin_handover_delete' record.pk %}" class="button button-danger" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:0.85rem;">
+        <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
+        {% translate "Admin Delete" %}
+      </a>
+      {% endif %}
+      <button class="button button-secondary" onclick="window.print()" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:0.85rem;">
+        <i data-lucide="printer" style="width:14px;height:14px;"></i>
+        {% translate "Print" %}
+      </button>
+    </div>
+  </div>
+
+  {% if user.is_superuser %}
+  <div class="admin-authority-strip" style="background:rgba(245, 158, 11, 0.08);border:1px solid rgba(245, 158, 11, 0.3);border-radius:8px;padding:10px 16px;margin:16px 0 8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <i data-lucide="shield-check" style="color:#F59E0B;width:18px;height:18px;"></i>
+      <span style="font-size:0.85rem;color:var(--text-main);font-weight:600;">{% translate "Admin Authority Active: You have permission to edit or delete this saved handover." %}</span>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <a href="{% url 'admin_handover_edit' record.pk %}" class="button button-secondary" style="padding:4px 10px;font-size:0.8rem;color:#F59E0B;border-color:rgba(245,158,11,0.5);">✏️ {% translate "Edit Handover Amounts" %}</a>
+      <a href="{% url 'admin_handover_delete' record.pk %}" class="button button-danger" style="padding:4px 10px;font-size:0.8rem;">🗑️ {% translate "Delete Handover" %}</a>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="receipt-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:16px;padding:20px 0;">
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Cash submitted to" %}</span>
+      <a href="{% url 'manager_detail' record.submitted_to_id %}" style="font-weight:600;color:var(--primary);">{{ record.submitted_to }}</a>
+    </div>
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Bill" %} {{ record.number|default:"Legacy receipt" }}</span>
+      <strong style="font-size:0.95rem;color:var(--text-main);">#{{ record.number|default:"LEGACY" }}</strong>
+    </div>
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Net sales after discounts + other income" %}</span>
+      <strong style="font-size:1.1rem;color:var(--text-main);font-variant-numeric:tabular-nums;">₹ {{ record.expected_sales|floatformat:2 }}</strong>
+    </div>
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Card collections" %}</span>
+      <strong style="font-size:1.05rem;color:var(--text-main);font-variant-numeric:tabular-nums;">₹ {{ record.card|floatformat:2 }}</strong>
+    </div>
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Drive Track Plus" %}</span>
+      <strong style="font-size:1.05rem;color:var(--text-main);font-variant-numeric:tabular-nums;">₹ {{ record.drivetrack_plus|floatformat:2 }}</strong>
+    </div>
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Paytm for Business" %}</span>
+      <strong style="font-size:1.05rem;color:var(--text-main);font-variant-numeric:tabular-nums;">₹ {{ record.paytm_business|floatformat:2 }}</strong>
+    </div>
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "PhonePe Business" %}</span>
+      <strong style="font-size:1.05rem;color:var(--text-main);font-variant-numeric:tabular-nums;">₹ {{ record.phonepe_business|floatformat:2 }}</strong>
+    </div>
+
+    {% if record.upi %}
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Earlier UPI (provider not recorded)" %}</span>
+      <strong style="font-size:1.05rem;color:var(--text-main);font-variant-numeric:tabular-nums;">₹ {{ record.upi|floatformat:2 }}</strong>
+    </div>
+    {% endif %}
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Total UPI collections" %}</span>
+      <strong style="font-size:1.05rem;color:var(--primary);font-variant-numeric:tabular-nums;">₹ {{ record.total_upi|floatformat:2 }}</strong>
+    </div>
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Debtor / credit sales" %}</span>
+      <strong style="font-size:1.05rem;color:var(--warning);font-variant-numeric:tabular-nums;">₹ {{ record.credit_sales|floatformat:2 }}</strong>
+    </div>
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Expenses from shift cash" %}</span>
+      <strong style="font-size:1.05rem;color:var(--danger);font-variant-numeric:tabular-nums;">₹ {{ record.expenses|floatformat:2 }}</strong>
+    </div>
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Net cash float / office receipts / returns" %}</span>
+      <strong style="font-size:1.05rem;color:var(--text-main);font-variant-numeric:tabular-nums;">₹ {{ record.cash_adjustment|floatformat:2 }}</strong>
+    </div>
+
+    <div style="background:rgba(37, 99, 235, 0.05);border:1px solid rgba(37, 99, 235, 0.2);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--primary);display:block;margin-bottom:4px;">{% translate "Expected cash" %}</span>
+      <strong style="font-size:1.2rem;color:var(--primary);font-variant-numeric:tabular-nums;">₹ {{ record.expected_cash|floatformat:2 }}</strong>
+    </div>
+
+    <div style="background:rgba(22, 163, 74, 0.05);border:1px solid rgba(22, 163, 74, 0.2);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--success);display:block;margin-bottom:4px;">{% translate "Cash submitted" %}</span>
+      <strong style="font-size:1.2rem;color:var(--success);font-variant-numeric:tabular-nums;">₹ {{ record.cash_received|floatformat:2 }}</strong>
+    </div>
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{{ record.status }} {% translate "amount" %}</span>
+      <strong style="font-size:1.1rem;font-variant-numeric:tabular-nums;color:{% if record.status == 'Balanced' %}var(--success){% else %}var(--danger){% endif %};">
+        ₹ {{ record.difference_amount|floatformat:2 }}
+      </strong>
+    </div>
+
+    <div style="background:var(--subtle);padding:12px 14px;border-radius:8px;">
+      <span style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">{% translate "Collections (cash + card + Drive Track + UPI)" %}</span>
+      <strong style="font-size:1.1rem;color:var(--text-main);font-variant-numeric:tabular-nums;">₹ {{ record.total_collections|floatformat:2 }}</strong>
+    </div>
+  </div>
+
+  {% if record.notes %}
+  <div class="saved-notes" style="margin-top:16px;background:var(--subtle);padding:14px 18px;border-radius:8px;border-left:4px solid var(--border);">
+    <strong style="display:block;margin-bottom:6px;font-size:0.85rem;color:var(--text-muted);">{% translate "References and explanation" %}</strong>
+    <p style="margin:0;font-size:0.9rem;line-height:1.5;">{{ record.notes|linebreaksbr }}</p>
+  </div>
+  {% endif %}
+
+  <div class="form-note" style="margin-top:16px;font-size:0.8rem;color:var(--text-muted);">
+    {% translate "This receipt is read-only. It records your entry; it does not confirm a bank deposit or manager approval." %}
+  </div>
+</section>
+
+{% elif form %}
+<!-- Handover Entry Form View -->
+<div class="metrics handover-metrics" style="margin-bottom:20px;">
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Net sales after discounts" %}
+      <span class="metric-icon blue"><i data-lucide="indian-rupee" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">₹ {{ summary.amount|floatformat:2 }}</p>
+    <p class="metric-foot">{% translate "Gross Rs" %} {{ summary.gross_amount|floatformat:2 }} {% translate "minus discounts Rs" %} {{ summary.discount_amount|floatformat:2 }}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Petrol sold" %}
+      <span class="metric-icon teal"><i data-lucide="fuel" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">{{ summary.petrol_litres|floatformat:3 }} <small>L</small></p>
+    <p class="metric-foot">{% translate "Petrol nozzles assigned to this person" %}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Diesel sold" %}
+      <span class="metric-icon amber"><i data-lucide="fuel" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">{{ summary.diesel_litres|floatformat:3 }} <small>L</small></p>
+    <p class="metric-foot">{% translate "Diesel nozzles assigned to this person" %}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Lube sales" %}
+      <span class="metric-icon violet"><i data-lucide="package" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">₹ {{ summary.lube_amount|floatformat:2 }}</p>
+    <p class="metric-foot">{% translate "Product quantities and rates recorded separately" %}</p>
+  </article>
+
+  <article class="metric" style="border-left:4px solid var(--primary);">
+    <div class="metric-label">
+      {% translate "Cash expected" %}
+      <span class="metric-icon blue"><i data-lucide="coins" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value" style="color:var(--primary);font-variant-numeric:tabular-nums;">₹ <output id="expected-cash-preview">—</output></p>
+    <p class="metric-foot">{% translate "After noncash sales and expenses" %}</p>
+  </article>
+</div>
+
+<div class="explainer" style="margin-bottom:20px;border-left:4px solid var(--primary);background:var(--subtle);padding:14px 18px;border-radius:8px;font-size:0.875rem;">
+  {% translate "Net cash movements: ₹" %} {{ cash_adjustment|floatformat:2 }} {% translate "· Other income: ₹" %} {{ summary.income_amount|floatformat:2 }}{% translate ". Digital fields use transaction totals when present." %}
+</div>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">{% translate "COLLECTION DETAILS" %}</p>
+      <h2>{% translate "Where did the sales amount go?" %}</h2>
+      <p class="muted">{% translate "Enter rupee amounts to two decimals. Use 0 where a collection type does not apply." %}</p>
+    </div>
+  </div>
+
+  {% if not has_managers %}
+  <div class="setup-notice" style="margin:16px 20px;border-left:4px solid var(--warning);background:rgba(245, 158, 11, 0.08);padding:12px 16px;border-radius:8px;">
+    {% translate "Add a receiving manager before recording a handover." %} 
+    {% if perms.pump.add_managerprofile %}
+      <a href="{% url 'manager_add' %}" style="font-weight:600;color:var(--primary);">{% translate "Create manager profile →" %}</a>
+    {% else %}
+      {% translate "Ask your administrator to add a manager." %}
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="ledger-guidance" style="padding:12px 20px;background:var(--subtle);border-radius:6px;margin:16px 20px;font-size:0.875rem;">
+    {% translate "Debtor and expense totals come from linked records." %} 
+    <a href="{% url 'credit_sale_add' %}?shift={{ shift.pk }}&amp;salesperson={{ person.pk }}" style="color:var(--primary);font-weight:600;">{% translate "＋ Record credit sale" %}</a> · 
+    <a href="{% url 'expense_add' %}?shift={{ shift.pk }}&amp;salesperson={{ person.pk }}" style="color:var(--primary);font-weight:600;">{% translate "＋ Record shift-cash expense" %}</a> · 
+    <a href="{% url 'lube_sale_add' %}?shift={{ shift.pk }}&amp;salesperson={{ person.pk }}" style="color:var(--primary);font-weight:600;">{% translate "＋ Record lube sale" %}</a>
+  </div>
+
+  <form method="post" id="handover-form" data-expected-sales="{{ summary.amount|unlocalize }}" data-cash-adjustment="{{ cash_adjustment|unlocalize }}" style="padding:0 20px 20px;">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+    <div class="error-banner" role="alert" style="margin-bottom:16px;padding:12px 16px;background:rgba(239, 68, 68, 0.1);border:1px solid var(--danger);border-radius:6px;color:var(--danger);font-weight:600;">
+      {{ form.non_field_errors }}
+    </div>
+    {% endif %}
+
+    <div class="handover-fields">
+      {% for field in form %}
+      <div class="field {% if field.name == 'notes' or field.name == 'submitted_to' %}wide-field{% endif %}">
+        <label for="{{ field.id_for_label }}" style="font-weight:600;font-size:0.85rem;color:var(--text-main);margin-bottom:6px;display:block;">
+          {{ field.label|ui }}
+        </label>
+        {{ field }}
+        {{ field.errors }}
+        {% if field.name == 'submitted_to' %}
+          <small style="display:block;color:var(--text-muted);margin-top:4px;">{% translate "Choose the person who actually received the cash." %}</small>
+        {% elif field.name == 'expenses' %}
+          <small style="display:block;color:var(--text-muted);margin-top:4px;">{% translate "Total of linked shift-cash expense vouchers. Station/bank expenses are not deducted here." %}</small>
+        {% elif field.name == 'credit_sales' %}
+          <small style="display:block;color:var(--text-muted);margin-top:4px;">{% translate "Total of credit sales linked to this shift and salesperson. Add or review records before handover." %}</small>
+        {% elif field.name == 'notes' %}
+          <small style="display:block;color:var(--text-muted);margin-top:4px;">{% translate "Required for credit, expenses, shortages or excess. Include slip/voucher references." %}</small>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="reconcile-strip" style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:var(--subtle);border-radius:8px;margin:20px 0;">
+      <div>
+        <strong style="color:var(--text-main);font-size:0.95rem;">{% translate "Handover preview" %}</strong>
+        <p id="handover-balance" role="status" aria-live="polite" style="margin:4px 0 0;font-size:0.9rem;color:var(--text-muted);">
+          {% translate "Enter collections to reconcile this shift." %}
+        </p>
+      </div>
+      <span class="pill neutral">{% translate "Calculated from recorded sales" %}</span>
+    </div>
+
+    <div class="save-bar" style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;background:var(--card-bg);border:1px solid var(--border);border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.04);">
+      <div>
+        <strong style="color:var(--text-main);">{% translate "Check the amounts and receiving manager" %}</strong>
+        <p style="margin:4px 0 0;font-size:0.85rem;color:var(--text-muted);">{% translate "Saving creates a read-only receipt. This does not move money." %}</p>
+      </div>
+      <button class="button" {% if not has_managers %}disabled{% endif %} style="display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 20px;">
+        <i data-lucide="check" style="width:16px;height:16px;"></i>
+        {% translate "Record cash handover →" %}
+      </button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+{% if legacy_adjustments %}
+<div class="setup-notice" style="margin-top:20px;border-left:4px solid var(--warning);background:var(--subtle);padding:14px 18px;border-radius:8px;font-size:0.875rem;">
+  {% translate "Earlier handover credit/expense totals are preserved. No customer accounts or expense vouchers have been invented for those historical amounts." %}
+</div>
+{% endif %}
+
+{% if linked.credits or linked.expenses or linked.collections %}
+<section class="panel" style="margin-top:24px;">
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Linked credit sales, digital collections and expenses" %}</h2>
+      <p class="muted">{% translate "Included in the handover totals." %}</p>
+    </div>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Type" %}</th>
+          <th>{% translate "Reference" %}</th>
+          <th>{% translate "Details / description" %}</th>
+          <th style="text-align:right;">{% translate "Amount" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in linked.collections %}
+        <tr>
+          <th><span class="status-tag success">{% if entry.method == 'DRIVETRACK' %}Drive Track Plus{% else %}{{ entry.get_method_display }}{% endif %}</span></th>
+          <td><code>{{ entry.reference }}</code></td>
+          <td>{{ entry.terminal|default:"Digital transaction" }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--primary);font-weight:600;">₹ {{ entry.amount|floatformat:2 }}</td>
+        </tr>
+        {% endfor %}
+        {% for entry in linked.credits %}
+        <tr>
+          <th><span class="status-tag info">{% translate "Credit sale" %}</span></th>
+          <td><code>{{ entry.reference }}</code></td>
+          <td><a href="{% url 'debtor_detail' entry.debtor_id %}" style="font-weight:600;color:var(--primary);">{{ entry.debtor }}</a></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--warning);font-weight:600;">₹ {{ entry.amount|floatformat:2 }}</td>
+        </tr>
+        {% endfor %}
+        {% for entry in linked.expenses %}
+        <tr>
+          <th><span class="status-tag danger">{% translate "Shift-cash expense" %}</span></th>
+          <td><code>{{ entry.voucher }}</code></td>
+          <td>{{ entry.description }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--danger);font-weight:600;">₹ {{ entry.amount|floatformat:2 }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if summary.lube_sales %}
+<section class="panel" style="margin-top:24px;">
+  <div class="panel-heading">
+    <h2>{% translate "Lube sales included in this handover" %}</h2>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Product" %}</th>
+          <th style="text-align:right;">{% translate "Quantity" %}</th>
+          <th style="text-align:right;">{% translate "Saved rate" %}</th>
+          <th style="text-align:right;">{% translate "Amount" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sale in summary.lube_sales %}
+        <tr>
+          <th>{{ sale.product.name }}</th>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ sale.quantity }} {{ sale.product.get_unit_display }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">₹ {{ sale.unit_price|floatformat:2 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">₹ {{ sale.amount|floatformat:2 }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if summary %}
+<details class="panel source-readings" style="margin-top:24px;">
+  <summary style="cursor:pointer;padding:14px 18px;font-weight:600;display:flex;align-items:center;gap:8px;">
+    <i data-lucide="chevron-down" style="width:16px;height:16px;"></i>
+    {% translate "View the nozzle readings behind this amount" %}
+  </summary>
+  <div class="scroll" style="padding:0 18px 18px;">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Nozzle" %}</th>
+          <th style="text-align:right;">{% translate "Litres sold" %}</th>
+          <th style="text-align:right;">{% translate "Saved rate · ₹/L" %}</th>
+          <th style="text-align:right;">{% translate "Sales amount" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in summary.readings %}
+        <tr>
+          <th>Nozzle {{ r.nozzle.number }}</th>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ r.litres_sold }} L</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">₹ {{ r.unit_price }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">₹ {{ r.expected_amount|floatformat:2 }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endif %}
 {% endblock %}

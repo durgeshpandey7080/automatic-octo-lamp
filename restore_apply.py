@@ -19,7 +19,7 @@ def preserve_owner(path, owner):
 def apply(stage, target_root):
     # Fail before replacing anything if backup schema differs from installed databases.
     def migrations(path):
-        with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True) as db:
+        with sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True) as db:
             return set(db.execute('SELECT app, name FROM django_migrations'))
     owners = {}
     for station in ('station1', 'station2'):

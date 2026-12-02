@@ -4,7 +4,8 @@ from uuid import uuid4
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
-from .models import Nozzle, Shift, Reading, DailyFuelPrice, Handover, ManagerProfile, Debtor, DebtorTransaction, Expense, LubeProduct, LubeSale
+from .models import Nozzle, Shift, Reading, DailyFuelPrice, Handover, ManagerProfile, Debtor, DebtorTransaction, Expense, LubeProduct, LubeSale, DigitalCollection
+from .concurrency import retry_on_database_locked
 
 def latest_shift():
     return Shift.objects.order_by('-date', '-number').first()
@@ -14,12 +15,33 @@ def next_slot(previous):
         return previous.date, 2
     return previous.date + timedelta(days=1), 1
 
+def get_effective_fuel_prices(target_date=None):
+    """
+    Returns the fuel prices effective on `target_date`.
+    If no price record exists specifically on `target_date`, carries forward
+    the most recently recorded price on or before `target_date`.
+    """
+    target_date = target_date or timezone.localdate()
+    prices = {}
+    for fuel in ['PETROL', 'DIESEL']:
+        exact = DailyFuelPrice.objects.filter(fuel=fuel, date=target_date).first()
+        if exact:
+            prices[fuel.lower() + '_price'] = exact.price_per_litre
+            prices[fuel] = exact.price_per_litre
+        else:
+            latest = DailyFuelPrice.objects.filter(fuel=fuel, date__lte=target_date).order_by('-date').first()
+            if latest:
+                prices[fuel.lower() + '_price'] = latest.price_per_litre
+                prices[fuel] = latest.price_per_litre
+    return prices
+
 @transaction.atomic
 def save_shift(date, number, rows, prices=None, start_time=None, end_time=None, remarks=''):
     # SQLite is for one local operator. Unique constraints also reject duplicate slots.
     nozzles = list(Nozzle.objects.select_for_update().order_by('number'))
-    if [n.number for n in nozzles] != list(range(1, 9)) or len(rows) != 8:
-        raise ValidationError('Configure exactly nozzles 1 through 8 and submit all eight rows.')
+    count = len(nozzles)
+    if [n.number for n in nozzles] != list(range(1, count + 1)) or len(rows) != count:
+        raise ValidationError(f'Configure exactly nozzles 1 through {count} and submit all {count} rows.')
     previous = latest_shift()
     if previous and (date, number) != next_slot(previous):
         raise ValidationError('Enter the next consecutive shift after ' + str(previous) + '.')
@@ -31,7 +53,7 @@ def save_shift(date, number, rows, prices=None, start_time=None, end_time=None, 
         raise ValidationError('Close the open duty before entering another shift.')
     if duty:
         assignments = list(duty.assignments.order_by('nozzle__number'))
-        if len(assignments) != 8:
+        if len(assignments) != count:
             raise ValidationError('Duty assignments are incomplete.')
         for a, row in zip(assignments, rows):
             if row['salesperson'].pk != a.salesperson_id or row['opening_litres'] != a.opening_litres:
@@ -155,7 +177,8 @@ def save_handover(shift, salesperson, values, recorded_by):
     handover = Handover(number=document_number('HO'),cash_adjustment=cash_adjustment(shift,salesperson), shift=shift, salesperson=salesperson, expected_sales=summary['amount'],
         submitted_to=submitted_to, recorded_by=recorded_by,
         **handover_adjustments(shift, salesperson)['totals'],
-        **{key: values[key] for key in ['cash_received', 'card', 'paytm_business', 'phonepe_business', 'notes']})
+        drivetrack_plus=values.get('drivetrack_plus', Decimal('0.00')),
+        **{key: values[key] for key in ['cash_received', 'card', 'paytm_business', 'phonepe_business', 'notes'] if key in values})
     handover.full_clean()
     handover.save()
     return handover
@@ -164,7 +187,8 @@ def save_handover(shift, salesperson, values, recorded_by):
 def handover_adjustments(shift, salesperson):
     credits = list(DebtorTransaction.objects.filter(kind='SALE', shift=shift, salesperson=salesperson).select_related('debtor'))
     expenses = list(Expense.objects.filter(source='SHIFT_CASH', shift=shift, salesperson=salesperson))
-    return {'credits': credits, 'expenses': expenses, 'totals': {
+    collections = list(DigitalCollection.objects.filter(shift=shift, salesperson=salesperson, voided=False))
+    return {'credits': credits, 'expenses': expenses, 'collections': collections, 'totals': {
         'credit_sales': sum((entry.amount for entry in credits), Decimal('0.00')),
         'expenses': sum((entry.amount for entry in expenses), Decimal('0.00'))}}
 
@@ -225,7 +249,9 @@ def save_credit_sale(debtor, values, recorded_by):
     if any(supplied):
         if not all(supplied):raise ValidationError('Enter product, quantity and rate together.')
         expected=(entry.quantity*entry.saved_rate).quantize(Decimal('0.01'),rounding='ROUND_HALF_UP')
-        if expected!=entry.amount:raise ValidationError('Credit amount must equal quantity times saved rate.')
+        if abs(expected - entry.amount) <= Decimal('0.05'):
+            entry.amount = expected
+        elif expected!=entry.amount:raise ValidationError('Credit amount must equal quantity times saved rate.')
         if entry.kind=='SALE':
             assigned=[r for r in entry.shift.readings.select_related('nozzle__tank') if r.salesperson_id==entry.salesperson_id and r.nozzle.tank.fuel==entry.fuel_product]
             if not assigned or any(r.unit_price!=entry.saved_rate for r in assigned):raise ValidationError('Use this shift product saved rate.')
@@ -280,16 +306,38 @@ def save_debtor_payment(debtor, values, recorded_by):
     return entry
 
 
+@retry_on_database_locked()
 @transaction.atomic
 def save_expense(values, recorded_by):
     from .numbering import document_number
-    values=dict(values);values['voucher']=values.get('voucher') or document_number('EX')
+    from .models import AuditEvent
+    values = dict(values)
+    values['voucher'] = values.get('voucher') or document_number('EX')
+    if values.get('status', 'APPROVED') == 'APPROVED' and not values.get('approved_by'):
+        values['approved_by'] = recorded_by
+        values['approved_at'] = timezone.now()
     entry = Expense(recorded_by=recorded_by, **values)
     entry.full_clean()
     if entry.source == 'SHIFT_CASH':
         shift, summary = unlocked_staff_shift(entry.shift, entry.salesperson)
         check_adjustment_limit(shift, entry.salesperson, entry.amount, summary['amount'])
     entry.save()
+    AuditEvent.objects.create(
+        action='CREATE_EXPENSE',
+        model_name='Expense',
+        object_id=entry.pk,
+        reason=entry.description[:500],
+        before={},
+        after={
+            'voucher': entry.voucher,
+            'amount': str(entry.amount),
+            'category': entry.category,
+            'source': entry.source,
+            'payment_method': entry.payment_method,
+            'status': entry.status,
+        },
+        actor=recorded_by
+    )
     return entry
 
 

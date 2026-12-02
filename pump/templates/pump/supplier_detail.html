@@ -1,1 +1,146 @@
-{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}<div class="page-heading"><div><p class="eyebrow">{% translate "SUPPLIER ACCOUNT" %}</p><h1>{{ supplier.name }}</h1><p class="subheading">{{ supplier.phone }} · {{ supplier.address }}</p></div><a class="button button-secondary" href="{% url 'suppliers' %}">{% translate "All suppliers" %}</a></div><div class="explainer">{% translate "Outstanding:" %} <strong>Rs {{ supplier.outstanding|floatformat:2 }}</strong><p>{% translate "Payments are recorded against individual invoices. Bank/UPI entries require the real transaction reference. No money is transferred by saving a payment." %}</p></div>{% for p in purchases %}<section class="panel" id="purchase-{{ p.pk }}"><div class="panel-heading"><div><p class="eyebrow">{{ p.number }}</p><h2>{% translate "Supplier invoice" %} {{ p.supplier_invoice }}{% if p.voided %} {% translate "· VOID" %}{% endif %}</h2><p class="muted">{{ p.date }} · {{ p.delivery.tank }} {% translate "· Delivery" %} {{ p.delivery.number|default:p.delivery.invoice }}</p></div><span class="status-tag {% if p.outstanding %}pending{% else %}balanced{% endif %}">{% if p.voided %}{% translate "Void" %}{% else %}{% translate "Due Rs" %} {{ p.outstanding|floatformat:2 }}{% endif %}</span></div><div class="workspace-stats"><div><small>{% translate "Fuel invoice cost" %}</small><strong>Rs {{ p.fuel_cost }}</strong></div><div><small>{% translate "Supplier freight" %}</small><strong>Rs {{ p.freight }}</strong></div><div><small>{% translate "Paid" %}</small><strong>Rs {{ p.paid }}</strong></div><div><small>{% translate "Agreed credits" %}</small><strong>Rs {{ p.credits }}</strong></div></div><div class="ledger-guidance">{% translate "Billed" %} {{ p.invoiced_litres }} {% translate "L × Rs" %} {{ p.unit_cost }}{% translate "/L · Received" %} {{ p.delivery.litres }} {% translate "L · Difference" %} {{ p.delivery_variance }} {% translate "L (received − billed)." %}<br>{% translate "Invoice total Rs" %} {{ p.total }}{% translate ". Quantity differences do not automatically change this amount." %}{% if p.notes %}<p>{{ p.notes }}</p>{% endif %}</div>{% if not p.voided %}<div class="workspace-actions"><a class="button" href="{% url 'supplier_add' 'payment' %}?purchase={{ p.pk }}">{% translate "Record payment" %}</a><a class="button button-secondary" href="{% url 'supplier_add' 'credit' %}?purchase={{ p.pk }}">{% translate "Supplier credit note" %}</a><a class="button button-secondary" href="{% url 'supplier_reverse' 'purchase' p.pk %}">{% translate "Void invoice" %}</a></div>{% endif %}<div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Payment / credit" %}</th><th>{% translate "Date" %}</th><th>{% translate "Method / reason" %}</th><th>{% translate "External reference" %}</th><th>{% translate "Amount" %}</th><th>{% translate "Status" %}</th></tr></thead><tbody>{% for e in p.payments.all %}<tr><td>{{ e.number }}</td><td>{{ e.date }}</td><td>{{ e.get_method_display }}</td><td>{{ e.external_reference|default:'Cash' }}</td><td>{{ e.amount }}</td><td>{% if e.voided %}{% translate "Reversed" %}{% else %}<a href="{% url 'supplier_reverse' 'payment' e.pk %}">{% translate "Reverse with reason" %}</a>{% endif %}</td></tr>{% endfor %}{% for e in p.credit_notes.all %}<tr><td>{{ e.number }}</td><td>{{ e.date }}</td><td>{{ e.reason }}</td><td>{{ e.supplier_credit_reference }}</td><td>{{ e.amount }}</td><td>{% if e.voided %}{% translate "Reversed" %}{% else %}<a href="{% url 'supplier_reverse' 'credit' e.pk %}">{% translate "Reverse with reason" %}</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>{% empty %}<section class="panel"><div class="empty-state"><h2>{% translate "No invoices yet" %}</h2><p>{% translate "Link the supplier invoice to an existing fuel delivery." %}</p><a class="button" href="{% url 'supplier_add' 'purchase' %}?supplier={{ supplier.pk }}">{% translate "Link first purchase invoice" %}</a></div></section>{% endfor %}{% endblock %}
+{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "SUPPLIER ACCOUNT" %}</p>
+    <h1>{{ supplier.name }}</h1>
+    <p class="subheading">{{ supplier.phone }} · {{ supplier.address }}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;align-items:center;">
+    <a class="button button-secondary" href="{% url 'suppliers' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
+      {% translate "All suppliers" %}
+    </a>
+  </div>
+</div>
+
+<div class="explainer" style="margin-bottom:24px;border-left:4px solid var(--primary);background:var(--subtle);padding:14px 18px;border-radius:8px;font-size:0.875rem;">
+  {% translate "Outstanding:" %} <strong style="color:var(--danger);font-size:1.1rem;font-variant-numeric:tabular-nums;">Rs {{ supplier.outstanding|floatformat:2 }}</strong>
+  <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.8rem;">
+    {% translate "Payments are recorded against individual invoices. Bank/UPI entries require the real transaction reference. No money is transferred by saving a payment." %}
+  </p>
+</div>
+
+{% for p in purchases %}
+<section class="panel" id="purchase-{{ p.pk }}" style="margin-bottom:28px;">
+  <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--border);padding-bottom:14px;">
+    <div>
+      <p class="eyebrow" style="margin:0;">{{ p.number }}</p>
+      <h2 style="margin:4px 0;">
+        {% translate "Supplier invoice" %} {{ p.supplier_invoice }}
+        {% if p.voided %} <span class="status-tag pending" style="font-size:0.75rem;">VOID</span>{% endif %}
+      </h2>
+      <p class="muted" style="margin:2px 0 0;">
+        {{ p.date }} · {{ p.delivery.tank }} {% translate "· Delivery" %} {{ p.delivery.number|default:p.delivery.invoice }}
+      </p>
+    </div>
+    <span class="status-tag {% if p.outstanding %}pending{% else %}balanced{% endif %}" style="font-size:0.85rem;font-weight:700;">
+      {% if p.voided %}{% translate "Void" %}{% else %}{% translate "Due Rs" %} {{ p.outstanding|floatformat:2 }}{% endif %}
+    </span>
+  </div>
+
+  <div class="workspace-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;padding:16px 0;border-bottom:1px solid var(--border);">
+    <div style="background:var(--subtle);padding:10px 14px;border-radius:6px;">
+      <small style="color:var(--text-muted);display:block;font-size:0.75rem;">{% translate "Fuel invoice cost" %}</small>
+      <strong style="font-size:1.05rem;font-variant-numeric:tabular-nums;color:var(--text-main);">Rs {{ p.fuel_cost }}</strong>
+    </div>
+    <div style="background:var(--subtle);padding:10px 14px;border-radius:6px;">
+      <small style="color:var(--text-muted);display:block;font-size:0.75rem;">{% translate "Supplier freight" %}</small>
+      <strong style="font-size:1.05rem;font-variant-numeric:tabular-nums;color:var(--text-main);">Rs {{ p.freight }}</strong>
+    </div>
+    <div style="background:var(--subtle);padding:10px 14px;border-radius:6px;">
+      <small style="color:var(--text-muted);display:block;font-size:0.75rem;">{% translate "Paid" %}</small>
+      <strong style="font-size:1.05rem;font-variant-numeric:tabular-nums;color:var(--success);">Rs {{ p.paid }}</strong>
+    </div>
+    <div style="background:var(--subtle);padding:10px 14px;border-radius:6px;">
+      <small style="color:var(--text-muted);display:block;font-size:0.75rem;">{% translate "Agreed credits" %}</small>
+      <strong style="font-size:1.05rem;font-variant-numeric:tabular-nums;color:var(--warning);">Rs {{ p.credits }}</strong>
+    </div>
+  </div>
+
+  <div class="ledger-guidance" style="padding:12px 16px;background:var(--subtle);border-radius:6px;margin:16px 0;font-size:0.85rem;line-height:1.5;">
+    {% translate "Billed" %} <strong>{{ p.invoiced_litres }} L</strong> × Rs {{ p.unit_cost }}{% translate "/L · Received" %} <strong>{{ p.delivery.litres }} L</strong> · {% translate "Difference" %} <strong>{{ p.delivery_variance }} L</strong> <small>({% translate "received − billed" %})</small>.
+    <br>
+    {% translate "Invoice total Rs" %} <strong>{{ p.total }}</strong>{% translate ". Quantity differences do not automatically change this amount." %}
+    {% if p.notes %}<p style="margin:4px 0 0;color:var(--text-muted);font-style:italic;">{{ p.notes }}</p>{% endif %}
+  </div>
+
+  {% if not p.voided %}
+  <div class="workspace-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+    <a class="button" href="{% url 'supplier_add' 'payment' %}?purchase={{ p.pk }}" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;font-size:0.85rem;">
+      <i data-lucide="check" style="width:14px;height:14px;"></i>
+      {% translate "Record payment" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'supplier_add' 'credit' %}?purchase={{ p.pk }}" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;font-size:0.85rem;">
+      <i data-lucide="file-minus" style="width:14px;height:14px;"></i>
+      {% translate "Supplier credit note" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'supplier_reverse' 'purchase' p.pk %}" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;font-size:0.85rem;color:var(--danger);border-color:var(--danger);">
+      <i data-lucide="x" style="width:14px;height:14px;"></i>
+      {% translate "Void invoice" %}
+    </a>
+  </div>
+  {% endif %}
+
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Payment / credit" %}</th>
+          <th>{% translate "Date" %}</th>
+          <th>{% translate "Method / reason" %}</th>
+          <th>{% translate "External reference" %}</th>
+          <th style="text-align:right;">{% translate "Amount" %}</th>
+          <th>{% translate "Status" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in p.payments.all %}
+        <tr>
+          <td><code>{{ e.number }}</code></td>
+          <td>{{ e.date }}</td>
+          <td><span class="status-tag info" style="font-size:0.75rem;">{{ e.get_method_display }}</span></td>
+          <td><code>{{ e.external_reference|default:'Cash' }}</code></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--success);font-weight:600;">{{ e.amount }}</td>
+          <td>
+            {% if e.voided %}
+              <span class="status-tag pending" style="font-size:0.75rem;">{% translate "Reversed" %}</span>
+            {% else %}
+              <a href="{% url 'supplier_reverse' 'payment' e.pk %}" style="color:var(--danger);font-size:0.8rem;font-weight:600;">{% translate "Reverse with reason" %}</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% for e in p.credit_notes.all %}
+        <tr>
+          <td><code>{{ e.number }}</code></td>
+          <td>{{ e.date }}</td>
+          <td><span class="status-tag warning" style="font-size:0.75rem;">{{ e.reason }}</span></td>
+          <td><code>{{ e.supplier_credit_reference }}</code></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--warning);font-weight:600;">{{ e.amount }}</td>
+          <td>
+            {% if e.voided %}
+              <span class="status-tag pending" style="font-size:0.75rem;">{% translate "Reversed" %}</span>
+            {% else %}
+              <a href="{% url 'supplier_reverse' 'credit' e.pk %}" style="color:var(--danger);font-size:0.8rem;font-weight:600;">{% translate "Reverse with reason" %}</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% empty %}
+<section class="panel">
+  <div class="empty-state">
+    <span class="empty-icon"><i data-lucide="receipt" style="width:36px;height:36px;"></i></span>
+    <h2>{% translate "No invoices yet" %}</h2>
+    <p>{% translate "Link the supplier invoice to an existing fuel delivery." %}</p>
+    <a class="button" href="{% url 'supplier_add' 'purchase' %}?supplier={{ supplier.pk }}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="plus" style="width:15px;height:15px;"></i>
+      {% translate "Link first purchase invoice" %}
+    </a>
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

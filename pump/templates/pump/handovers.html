@@ -1,7 +1,188 @@
 {% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
-<div class="page-heading"><div><p class="eyebrow">{% translate "STAFF HANDOVER" %}</p><h1>{% translate "Close the shift with confidence" %}</h1><p class="subheading">{% translate "Match fuel sales to collections and record who received the cash." %}</p></div><a class="button button-secondary" href="{% url 'managers' %}">{% translate "Manager profiles ↗" %}</a></div>
-<section class="panel"><div class="panel-heading"><div><h2>{% translate "Choose a completed shift" %}</h2><p class="muted">{% translate "Sales amounts come from saved litre readings and daily rates." %}</p></div></div><form method="get" class="handover-filter"><div class="field"><label for="{{ selection.shift.id_for_label }}">{{ selection.shift.label }}</label>{{ selection.shift }}{{ selection.shift.errors }}</div><button class="button">{% translate "Show handovers →" %}</button></form></section>
-<section class="panel"><div class="panel-heading"><div><p class="eyebrow">{% if selected %}{{ selected }}{% else %}{% translate "RECORDED SHIFTS" %}{% endif %}</p><h2>{% translate "Salesperson handovers" %}</h2><p class="muted">{% translate "One handover per salesperson per shift. Pending means no collection has been recorded yet." %}</p></div></div>
-{% if groups %}<div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Salesperson" %}</th><th>{% translate "Petrol litres" %}</th><th>{% translate "Diesel litres" %}</th><th>{% translate "Lube sales" %}</th><th>{% translate "Net sales after discounts" %}</th><th>{% translate "Status" %}</th><th>{% translate "Cash submitted to" %}</th><th>{% translate "Action" %}</th></tr></thead><tbody>{% for group in groups %}<tr><th>{{ group.person|default:'Unassigned (older entry)' }}</th><td>{{ group.petrol|floatformat:3 }} L</td><td>{{ group.diesel|floatformat:3 }} L</td><td>₹ {{ group.lubes|floatformat:2 }}</td><td>₹ {{ group.amount|floatformat:2 }}{% if group.unpriced %}<small>{% translate "Partial: unpriced readings" %}</small>{% endif %}</td><td>{% if group.handover %}<span class="status-tag {{ group.handover.status|lower }}">{{ group.handover.status }}</span>{% if group.handover.variance %}<small>₹ {{ group.handover.difference_amount|floatformat:2 }}</small>{% endif %}{% else %}<span class="status-tag pending">{% translate "Pending" %}</span>{% endif %}</td><td>{{ group.handover.submitted_to|default:'—' }}</td><td>{% if group.person and not group.unpriced %}<a href="{% url 'handover_detail' selected.pk group.person.pk %}">{% if group.handover %}{% translate "View receipt" %}{% else %}{% translate "Record handover" %}{% endif %} →</a>{% else %}<small>{% translate "Staff and price data needed" %}</small>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><span class="empty-icon">▤</span><h3>{% translate "No handovers to record yet" %}</h3><p>{% translate "Record a complete shift with daily rates and salesperson assignments first." %}</p><a href="{% url 'entry' %}#shift-entry">{% translate "Enter a shift →" %}</a></div>{% endif %}</section>
-<div class="explainer"><strong>{% translate "How cash is reconciled" %}</strong><p>{% translate "Expected cash = gross fuel + lube sales + other income − approved discounts + net cash float − card − Paytm for Business − PhonePe Business − credit sales − expenses paid from shift cash. Cash submitted below this figure is a shortage; above it is an excess. Credit sales and expenses are adjustments, not money collected." %}</p></div>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "STAFF HANDOVER" %}</p>
+    <h1>{% translate "Close the shift with confidence" %}</h1>
+    <p class="subheading">{% translate "Match fuel sales to collections and record who received the cash." %}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;align-items:center;">
+    <a class="button button-secondary" href="{% url 'managers' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="shield" style="width:15px;height:15px;"></i>
+      {% translate "Manager profiles ↗" %}
+    </a>
+  </div>
+</div>
+
+<!-- Shift Selector: Date and Shift Selected Separately -->
+<section class="panel" style="margin-bottom:24px;padding:18px 24px;border-radius:12px;background:var(--card-bg);border:1px solid var(--border);">
+  <div class="panel-heading" style="padding:0;margin-bottom:14px;border:none;">
+    <div>
+      <h2 style="font-size:1.05rem;margin:0;display:flex;align-items:center;gap:8px;">
+        <i data-lucide="calendar-check" style="width:16px;height:16px;color:var(--primary);"></i>
+        {% translate "Choose Shift for Handovers (Date & Shift Separated)" %}
+      </h2>
+      <p class="muted" style="margin:2px 0 0;font-size:0.825rem;">
+        {% translate "Select date and shift separately to view salesperson handovers." %}
+      </p>
+    </div>
+    {% if selected %}
+    <span class="badge" style="background:rgba(0,200,255,0.12);color:var(--primary);font-weight:700;font-size:0.85rem;padding:5px 12px;border-radius:6px;">
+      {{ selected.date|date:"d M Y" }} · {% translate "Shift" %} {{ selected.number }}
+    </span>
+    {% endif %}
+  </div>
+
+  <form method="get" class="handover-filter" style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;">
+    <!-- 1. Separate Date Picker -->
+    <div class="field" style="margin:0;flex:1;min-width:200px;">
+      <label for="id_handover_shift_date" style="font-weight:600;font-size:0.85rem;color:var(--text-muted);margin-bottom:6px;display:block;">
+        <i data-lucide="calendar" style="width:14px;height:14px;vertical-align:middle;margin-right:4px;"></i>
+        {% translate "Business Date" %}
+      </label>
+      <input type="date" name="date" id="id_handover_shift_date" class="forecourt-input" value="{% if selected %}{{ selected.date|date:'Y-m-d' }}{% elif selection.date.value %}{{ selection.date.value|date:'Y-m-d'|default:selection.date.value }}{% endif %}" required style="height:40px;">
+      {{ selection.date.errors }}
+    </div>
+
+    <!-- 2. Separate Shift Selector -->
+    <div class="field" style="margin:0;width:190px;">
+      <label for="id_handover_shift_number" style="font-weight:600;font-size:0.85rem;color:var(--text-muted);margin-bottom:6px;display:block;">
+        <i data-lucide="clock" style="width:14px;height:14px;vertical-align:middle;margin-right:4px;"></i>
+        {% translate "Shift" %}
+      </label>
+      <select name="shift_number" id="id_handover_shift_number" class="forecourt-select" style="height:40px;">
+        <option value="1" {% if selected.number == 1 or selection.shift_number.value == 1 or selection.shift_number.value == '1' %}selected{% endif %}>
+          {% translate "Shift 1 (Day)" %}
+        </option>
+        <option value="2" {% if selected.number == 2 or selection.shift_number.value == 2 or selection.shift_number.value == '2' %}selected{% endif %}>
+          {% translate "Shift 2 (Night)" %}
+        </option>
+      </select>
+      {{ selection.shift_number.errors }}
+    </div>
+
+    {% if selected %}
+    <input type="hidden" name="shift" value="{{ selected.pk }}">
+    {% endif %}
+
+    <button class="button" style="display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 18px;font-weight:600;">
+      <i data-lucide="arrow-right" style="width:15px;height:15px;"></i>
+      {% translate "Show Handovers →" %}
+    </button>
+  </form>
+
+  {% if selection.non_field_errors %}
+  <div style="margin-top:12px;color:var(--danger);font-size:0.85rem;">
+    {{ selection.non_field_errors }}
+  </div>
+  {% endif %}
+</section>
+
+<!-- Salesperson Handovers Table -->
+<section class="panel">
+  <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div>
+      <p class="eyebrow">{% if selected %}{{ selected }}{% else %}{% translate "RECORDED SHIFTS" %}{% endif %}</p>
+      <h2>{% translate "Salesperson handovers" %}</h2>
+      <p class="muted">{% translate "One handover per salesperson per shift. Pending means no collection has been recorded yet." %}</p>
+    </div>
+  </div>
+
+  {% if groups %}
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Salesperson" %}</th>
+          <th style="text-align:right;">{% translate "Petrol litres" %}</th>
+          <th style="text-align:right;">{% translate "Diesel litres" %}</th>
+          <th style="text-align:right;">{% translate "Lube sales" %}</th>
+          <th style="text-align:right;">{% translate "Net sales after discounts" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th>{% translate "Cash submitted to" %}</th>
+          <th style="text-align:right;">{% translate "Action" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for group in groups %}
+        <tr>
+          <th>
+            <div style="font-weight:600;color:var(--text-main);">
+              {{ group.person|default:'Unassigned (older entry)' }}
+            </div>
+          </th>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--ms-petrol);font-weight:600;">
+            {{ group.petrol|floatformat:3 }} L
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--hsd-diesel);font-weight:600;">
+            {{ group.diesel|floatformat:3 }} L
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">
+            ₹ {{ group.lubes|floatformat:2 }}
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;">
+            ₹ {{ group.amount|floatformat:2 }}
+            {% if group.unpriced %}
+              <small style="display:block;color:var(--warning);font-size:0.75rem;">{% translate "Partial: unpriced readings" %}</small>
+            {% endif %}
+          </td>
+          <td>
+            {% if group.handover %}
+              <span class="status-tag {{ group.handover.status|lower }}">
+                {{ group.handover.status }}
+              </span>
+              {% if group.handover.variance %}
+                <small style="display:block;color:var(--danger);font-variant-numeric:tabular-nums;font-weight:600;">
+                  ₹ {{ group.handover.difference_amount|floatformat:2 }}
+                </small>
+              {% endif %}
+            {% else %}
+              <span class="status-tag pending">{% translate "Pending" %}</span>
+            {% endif %}
+          </td>
+          <td>
+            {{ group.handover.submitted_to|default:'—' }}
+          </td>
+          <td style="text-align:right;">
+            {% if group.person and not group.unpriced %}
+              <a href="{% url 'handover_detail' selected.pk group.person.pk %}" class="button button-secondary" style="padding:4px 10px;font-size:0.8rem;display:inline-flex;align-items:center;gap:4px;">
+                {% if group.handover %}
+                  <i data-lucide="file-text" style="width:13px;height:13px;"></i>
+                  {% translate "View receipt" %}
+                {% else %}
+                  <i data-lucide="check-circle" style="width:13px;height:13px;"></i>
+                  {% translate "Record handover" %}
+                {% endif %} →
+              </a>
+            {% else %}
+              <small style="color:var(--text-muted);">{% translate "Staff and price data needed" %}</small>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-icon"><i data-lucide="clipboard-check" style="width:36px;height:36px;"></i></span>
+    <h3>{% translate "No handovers to record yet" %}</h3>
+    <p>{% translate "Record a complete shift with daily rates and salesperson assignments first." %}</p>
+    <a href="{% url 'entry' %}#shift-entry" class="button" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="plus" style="width:15px;height:15px;"></i>
+      {% translate "Enter a shift →" %}
+    </a>
+  </div>
+  {% endif %}
+</section>
+
+<!-- Reconciliation Explainer Callout -->
+<div class="explainer" style="margin-top:24px;border-left:4px solid var(--primary);background:var(--subtle);padding:16px 20px;border-radius:8px;">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+    <i data-lucide="help-circle" style="width:18px;height:18px;color:var(--primary);"></i>
+    <strong style="color:var(--text-main);">{% translate "How cash is reconciled" %}</strong>
+  </div>
+  <p style="margin:0;font-size:0.875rem;color:var(--text-muted);line-height:1.6;">
+    {% translate "Expected cash = gross fuel + lube sales + other income − approved discounts + net cash float − card − Paytm for Business − PhonePe Business − credit sales − expenses paid from shift cash. Cash submitted below this figure is a shortage; above it is an excess. Credit sales and expenses are adjustments, not money collected." %}
+  </p>
+</div>
 {% endblock %}

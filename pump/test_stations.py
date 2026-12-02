@@ -14,7 +14,7 @@ class StationConfigurationTests(TestCase):
     @override_settings(STATION_NAME='Second Pump', STATION_CODE='station2',
         STATION_LINKS=[{'code':'station1','name':'First Pump','url':'http://127.0.0.1:8000/'}])
     def test_selector_and_current_station(self):
-        user = get_user_model().objects.create_user('station-test')
+        user = get_user_model().objects.create_superuser('station-test')
         self.client.force_login(user)
         response = self.client.get('/')
         self.assertContains(response, 'Switch organisation')
@@ -31,10 +31,10 @@ class OrganisationLoginTests(TestCase):
         response = self.client.post('/login/?next=/', {'username':'owner', 'password':'test-password-only'})
         self.assertRedirects(response, '/owner/', fetch_redirect_response=False)
 
-    def test_manager_login_keeps_organisation_chooser(self):
+    def test_manager_login_redirects_to_assigned_station(self):
         get_user_model().objects.create_user('station-manager', password='test-password-only', is_staff=True)
         response=self.client.post('/login/', {'username':'station-manager', 'password':'test-password-only'})
-        self.assertRedirects(response, '/organisations/')
+        self.assertRedirects(response, '/')
 
     @override_settings(STATION_LINKS=[{'code':'station1','name':'Hamara Pump Narai','url':'http://127.0.0.1:8000/'},
         {'code':'station2','name':'Shree Govind KSK','url':'http://127.0.0.1:8000/station2/'}])
@@ -86,9 +86,14 @@ class TopbarOrganisationSwitchTests(TestCase):
             self.assertEqual(response.status_code,302)
             self.assertEqual(self.client.session['_auth_user_id'],str(user.pk))
     @override_settings(STATION_LINKS=[{'code':'station1','name':'Hamara Pump Narai','url':'http://127.0.0.1:8000/'},{'code':'station2','name':'Shree Govind KSK','url':'http://127.0.0.1:8000/station2/'}])
-    def test_switcher_present_and_staff_cannot_escalate(self):
-        user=get_user_model().objects.create_user('local-staff',is_staff=True)
-        self.client.force_login(user)
-        self.assertContains(self.client.get('/stock/'),'aria-label="Switch organisation"')
-        self.assertContains(self.client.get('/admin/'),'aria-label="Switch organisation"')
-        self.assertEqual(self.client.post('/organisations/select/',{'organisation':'station2'}).status_code,403)
+    def test_switcher_present_for_admin_only_and_staff_cannot_escalate(self):
+        admin = get_user_model().objects.create_superuser('topbar-admin', password='test-only')
+        self.client.force_login(admin)
+        self.assertContains(self.client.get('/stock/'), 'aria-label="Switch organisation"')
+        self.assertContains(self.client.get('/admin/'), 'aria-label="Switch organisation"')
+
+        staff = get_user_model().objects.create_user('local-staff', is_staff=True)
+        self.client.force_login(staff)
+        self.assertNotContains(self.client.get('/stock/'), 'aria-label="Switch organisation"')
+        self.assertNotContains(self.client.get('/admin/'), 'aria-label="Switch organisation"')
+        self.assertEqual(self.client.post('/organisations/select/', {'organisation':'station2'}).status_code, 403)

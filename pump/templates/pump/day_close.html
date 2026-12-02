@@ -1,11 +1,408 @@
-{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
-<div class="page-heading"><div><p class="eyebrow">{% translate "MANAGER REVIEW" %}</p><h1>{% translate "Approve daily close" %}</h1><p class="muted">{% translate "Submit → manager review → close. Reopening requires the owner and a reason." %}</p></div></div>
-<section class="panel"><div class="panel-heading"><form class="control-form" method="get"><label>{% translate "Business date" %} <input type="date" name="date" value="{{ form.date.value|default:'' }}" required></label> <button class="button button-secondary">{% translate "Show day" %}</button></form></div></section>
-{% if report %}<section class="panel"><div class="panel-heading"><div><h2>{{ report.report_date }} · {{ day.get_status_display|default:'Draft' }}</h2><p>{% translate "Gross sales: ₹" %} {{ report.gross|floatformat:2 }} · {{ report.shifts_count }}{% translate "/2 shifts ·" %} {{ report.pending|length }} {% translate "missing handovers" %}</p><p>{% translate "Cash shortage: ₹" %} {{ report.totals.shortage|floatformat:2 }} {% translate "· Excess: ₹" %} {{ report.totals.excess|floatformat:2 }}</p>
-{% if changed %}<div class="setup-notice">{% translate "Records changed since the saved review. Submit and review again before closing." %}</div>{% endif %}
-{% if issues %}<h3>{% translate "Unresolved exceptions" %}</h3><ul>{% for issue in issues %}<li>{{ issue }}</li>{% endfor %}</ul><p class="muted">{% translate "A manager must resolve these before closing. Only the owner may close with a recorded exception explanation." %}</p>{% else %}<p>{% translate "No closing exceptions found by these checks." %}</p>{% endif %}
-{% if day.status == 'CLOSED' %}<p><strong>{% translate "Dated entries through this day are locked." %}</strong> {% translate "Closed by" %} {{ day.closed_by }} {% translate "at" %} {{ day.closed_at }}.</p>{% if day.exception_reason %}<p>{% translate "Owner exception explanation:" %} {{ day.exception_reason }}</p>{% endif %}{% endif %}
-<form class="control-form" method="post">{% csrf_token %}{{ form.as_p }}<div class="action-buttons">{% if day.status != 'CLOSED' %}<button class="button" name="action" value="submit">{% translate "Submit for review" %}</button>{% if can_review %}<button class="button button-secondary" name="action" value="review">{% translate "Record manager review" %}</button>{% endif %}{% if can_close %}<button class="button button-secondary" name="action" value="close">{% translate "Owner close and lock day" %}</button>{% endif %}{% elif user.is_superuser %}<button class="button" name="action" value="reopen">{% translate "Reopen with reason" %}</button>{% endif %}</div></form>
-{% if day.snapshot %}<details><summary>{% translate "Saved review snapshot" %}</summary><p>{% translate "Gross: ₹" %} {{ day.snapshot.gross }} {% translate "· Expenses: ₹" %} {{ day.snapshot.expense_total }} {% translate "· Debtor repayments: ₹" %} {{ day.snapshot.repayment_total }}</p><p>{% translate "Fingerprint:" %} {{ day.fingerprint }}</p>{% for issue in day.snapshot.issues %}<p>{{ issue }}</p>{% endfor %}</details>{% endif %}
-</div></div></section>{% else %}{{ form.errors }}{% endif %}
-<section class="panel"><div class="panel-heading"><div><h2>{% translate "Closing history" %}</h2>{% for event in history %}<p>{{ event.created_at }} · {{ event.actor }} · {{ event.action }} · {{ event.reason }}</p>{% empty %}<p>{% translate "No closing actions recorded." %}</p>{% endfor %}</div></div></section>{% endblock %}
+{% extends 'pump/base.html' %}
+{% load i18n interface %}
+
+{% block content %}
+
+<!-- Header & Context -->
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "OPERATIONAL AUDIT & CONTROL" %}</p>
+    <h1>{% translate "Shift & Day Closing Wizard" %}</h1>
+    <p class="subheading">{% translate "Step-by-step verification: Verify nozzle readings → Review sales → Reconcile payments → Settle exceptions → Lock business day." %}</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <a class="button button-secondary" href="{% url 'daily_closing' %}{% if form.date.value %}?date={{ form.date.value }}{% endif %}">
+      <i data-lucide="file-text" style="width:15px;height:15px"></i>
+      <span>{% translate "Daily Closing Report" %}</span>
+    </a>
+  </div>
+</div>
+
+<!-- Business Date Filter -->
+<section class="panel">
+  <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px">
+    <div>
+      <h2 style="font-size:1rem;margin:0">{% translate "Select Business Date for Reconciliation" %}</h2>
+      <p class="muted" style="margin:2px 0 0">{% translate "Closing audits must be completed consecutively for each business date." %}</p>
+    </div>
+    <form class="control-form" method="get" style="display:flex;gap:10px;align-items:center">
+      <input type="date" name="date" value="{{ form.date.value|default:'' }}" required class="meter-input" style="height:38px;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm)">
+      <button class="button button-primary">
+        <i data-lucide="search" style="width:14px;height:14px"></i>
+        <span>{% translate "Show day" %}</span>
+      </button>
+    </form>
+  </div>
+</section>
+
+{% if report %}
+  
+  <!-- 7-Step Shift Closing Progress Indicator -->
+  <div class="workflow-steps" style="margin-bottom:24px">
+    <div style="border-top:3px solid var(--success)">
+      <b>01</b>
+      <strong>{% translate "Nozzle Readings" %}</strong>
+      <small>{{ report.shifts_count }}/2 {% translate "shifts saved" %}</small>
+    </div>
+    <div style="border-top:3px solid var(--primary)">
+      <b>02</b>
+      <strong>{% translate "Sales Summary" %}</strong>
+      <small>₹ {{ report.gross|floatformat:2 }} {% translate "gross" %}</small>
+    </div>
+    <div style="border-top:3px solid {% if report.pending %}var(--warning){% else %}var(--success){% endif %}">
+      <b>03</b>
+      <strong>{% translate "Collections" %}</strong>
+      <small>{% if report.pending %}{% translate "Pending" %}{% else %}{% translate "All collected" %}{% endif %}</small>
+    </div>
+    <div style="border-top:3px solid {% if issues %}var(--error){% else %}var(--success){% endif %}">
+      <b>04</b>
+      <strong>{% translate "Audit & Lock" %}</strong>
+      <small>{{ day.get_status_display|default:'Draft' }}</small>
+    </div>
+  </div>
+
+  <!-- Main Reconciliation Status Panel -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+          <h2>{{ report.report_date|date:'l, d F Y' }}</h2>
+          <span class="status-tag {% if day.status == 'CLOSED' %}balanced{% elif day.status == 'REVIEWED' %}pending{% else %}shortage{% endif %}">
+            {{ day.get_status_display|default:'Draft' }}
+          </span>
+        </div>
+        <p class="muted">
+          {% translate "Gross sales: ₹" %} {{ report.gross|floatformat:2 }} · 
+          {{ report.shifts_count }}{% translate "/2 shifts ·" %} 
+          {% if report.pending %}{% translate "Staff handovers pending" %}{% else %}✓ {% translate "All handovers collected" %}{% endif %}
+        </p>
+      </div>
+      <div style="text-align:right">
+        <span style="font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:600">{% translate "Handover Discrepancies" %}</span>
+        <div style="font-size:1.1rem;font-weight:750;margin-top:2px">
+          {% if report.totals.shortage %}
+            <span style="color:var(--error)">- ₹ {{ report.totals.shortage|floatformat:2 }} {% translate "Shortage" %}</span>
+          {% elif report.totals.excess %}
+            <span style="color:var(--warning)">+ ₹ {{ report.totals.excess|floatformat:2 }} {% translate "Excess" %}</span>
+          {% else %}
+            <span style="color:var(--success)">✓ {% translate "Balanced (₹ 0.00)" %}</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div style="padding:24px">
+      
+      {% if changed %}
+        <div class="setup-notice" style="margin-bottom:20px">
+          <i data-lucide="alert-triangle" style="width:16px;height:16px;color:var(--warning)"></i>
+          <span>{% translate "Records changed since the saved review. Submit and review again before closing." %}</span>
+        </div>
+      {% endif %}
+
+      <!-- Exceptions & Discrepancies Review -->
+      <div style="margin-bottom:24px">
+        <h3 style="font-size:0.95rem;font-weight:700;color:var(--text-heading);margin-bottom:12px">
+          {% translate "Closing Audit & Exceptions Review" %}
+        </h3>
+        {% if issues %}
+          <div style="background:var(--error-light);border:1px solid var(--error-border);border-radius:var(--radius-sm);padding:16px 20px;margin-bottom:12px">
+            <h4 style="margin:0 0 8px;font-size:13px;color:var(--error);font-weight:700">
+              ⚠️ {% translate "Unresolved exceptions" %} ({{ issues|length }})
+            </h4>
+            <ul style="margin:0;padding-left:20px;font-size:12.5px;color:var(--error)">
+              {% for issue in issues %}
+                <li style="margin-bottom:4px">{{ issue }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          <p class="muted" style="font-size:11.5px">
+            {% translate "A manager must resolve these before closing. Only the owner may close with a recorded exception explanation." %}
+          </p>
+        {% else %}
+          <div style="background:var(--success-light);border:1px solid var(--success-border);border-radius:var(--radius-sm);padding:14px 18px;display:flex;align-items:center;gap:10px">
+            <span style="font-size:16px">✓</span>
+            <span style="font-size:12.5px;color:var(--success);font-weight:600">
+              {% translate "No closing exceptions found by these checks." %}
+            </span>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- FORENSIC VARIANCE & LEAKAGE DETECTIVE MODULE -->
+      <div class="forensic-panel" style="margin-bottom:28px">
+        <div class="forensic-header">
+          <div class="forensic-title-wrap">
+            <div class="forensic-icon">
+              <i data-lucide="shield-alert" style="width:20px;height:20px"></i>
+            </div>
+            <div>
+              <div style="font-size:10.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--hud-cyan)">
+                {% translate "FORENSIC LOSS PREVENTION · AUDIT MATRIX" %}
+              </div>
+              <h3 style="font-size:1.1rem;font-weight:800;color:var(--text-heading);margin:2px 0 0">
+                {% translate "Fuel Shrinkage & Attendant Variance Detective" %}
+              </h3>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="hud-chip" style="font-family:monospace;font-size:11px;">
+              <i data-lucide="scale" style="width:12px;height:12px"></i>
+              {% translate "HPCL Tolerance: MS ±0.59% · HSD ±0.25%" %}
+            </span>
+          </div>
+        </div>
+
+        <!-- Section 1: Underground Tank Stock Shrinkage vs Physical Dips -->
+        <div style="margin-bottom:20px">
+          <div style="font-size:12px;font-weight:700;color:var(--text-heading);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+            <i data-lucide="cylinder" style="width:14px;height:14px;color:var(--primary)"></i>
+            {% translate "Underground Tanks: Theoretical Book Stock vs Physical Dip" %}
+          </div>
+          
+          <div class="forensic-grid">
+            {% for item in report.stocks %}
+              <div class="forensic-card {% if item.dip and item.stock.expected and item.dip.physical_litres < item.stock.expected %}is-critical{% else %}is-nominal{% endif %}">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                  <span class="hud-chip" style="font-size:10px;font-weight:800;{% if item.tank.fuel == 'PETROL' %}background:rgba(16,185,129,0.12);color:#10B981;border-color:rgba(16,185,129,0.3);{% else %}background:rgba(59,130,246,0.12);color:#3B82F6;border-color:rgba(59,130,246,0.3);{% endif %}">
+                    {{ item.tank.fuel }}
+                  </span>
+                  {% if item.dip %}
+                    <span class="forensic-badge {% if item.dip.physical_litres >= item.stock.expected %}nominal{% else %}critical{% endif %}">
+                      {% if item.dip.physical_litres >= item.stock.expected %}
+                        [ GAIN / NOMINAL ]
+                      {% else %}
+                        [ ! SHRINKAGE DETECTED ]
+                      {% endif %}
+                    </span>
+                  {% else %}
+                    <span class="forensic-badge warning">[ CLOSING DIP PENDING ]</span>
+                  {% endif %}
+                </div>
+
+                <div style="font-size:13.5px;font-weight:750;color:var(--text-heading);margin-bottom:8px">
+                  {{ item.tank.name }}
+                </div>
+
+                <div class="forensic-row">
+                  <span class="label">{% translate "Opening Dip Stock" %}</span>
+                  <span class="val">{{ item.stock.opening.litres|floatformat:1 }} L</span>
+                </div>
+                <div class="forensic-row">
+                  <span class="label">{% translate "Deliveries Received" %}</span>
+                  <span class="val">+{{ item.stock.delivered|floatformat:1 }} L</span>
+                </div>
+                <div class="forensic-row">
+                  <span class="label">{% translate "Nozzle Meter Sales" %}</span>
+                  <span class="val">-{{ item.stock.sold|floatformat:1 }} L</span>
+                </div>
+                <div class="forensic-row" style="background:rgba(0,0,0,0.03);padding:6px 4px;">
+                  <span class="label" style="font-weight:600;color:var(--text-heading)">{% translate "Theoretical Book Stock" %}</span>
+                  <span class="val" style="color:var(--primary);font-weight:700">{{ item.stock.expected|floatformat:1 }} L</span>
+                </div>
+                <div class="forensic-row">
+                  <span class="label">{% translate "Closing Physical Dip" %}</span>
+                  <span class="val">
+                    {% if item.dip %}
+                      <strong>{{ item.dip.physical_litres|floatformat:1 }} L</strong>
+                    {% else %}
+                      <em style="color:var(--muted)">{% translate "Not recorded" %}</em>
+                      <a href="{% url 'stock_add' 'dip' %}" style="font-size:11px;margin-left:6px;color:var(--primary)">+ Dip</a>
+                    {% endif %}
+                  </span>
+                </div>
+                <div class="forensic-row" style="border-top:1px solid var(--border);padding-top:8px;">
+                  <span class="label" style="font-weight:700;color:var(--text-heading)">{% translate "Net Shrinkage / Variance" %}</span>
+                  <span class="val" style="font-size:13px;{% if item.dip and item.dip.physical_litres < item.stock.expected %}color:var(--hud-alert){% else %}color:#10B981{% endif %}">
+                    {% if item.dip and item.stock.expected %}
+                      <b>{{ item.dip.physical_litres|floatformat:1 }} L</b> (vs {{ item.stock.expected|floatformat:1 }} L)
+                    {% else %}
+                      —
+                    {% endif %}
+                  </span>
+                </div>
+              </div>
+            {% empty %}
+              <div class="forensic-card">
+                <p style="color:var(--muted);font-size:12px;margin:0">{% translate "No storage tanks configured." %}</p>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Section 2: Salesperson Cash Shortages Forensic Ledger -->
+        <div>
+          <div style="font-size:12px;font-weight:700;color:var(--text-heading);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+            <i data-lucide="banknote" style="width:14px;height:14px;color:#10B981"></i>
+            {% translate "Attendant Handover Reconciliations & Shortage Ledger" %}
+          </div>
+
+          {% if report.receipts %}
+            <div class="scroll" style="margin-bottom:10px">
+              <table class="report-table" style="font-size:12px">
+                <thead>
+                  <tr>
+                    <th>{% translate "Shift" %}</th>
+                    <th>{% translate "Salesperson" %}</th>
+                    <th>{% translate "Expected Cash" %}</th>
+                    <th>{% translate "Cash Handed In" %}</th>
+                    <th>{% translate "Variance" %}</th>
+                    <th>{% translate "Forensic Status" %}</th>
+                    <th>{% translate "Action" %}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for h in report.receipts %}
+                    <tr>
+                      <td><strong>#{{ h.shift.number }}</strong></td>
+                      <td><strong>{{ h.salesperson.name }}</strong></td>
+                      <td>₹ {{ h.expected_cash|floatformat:2 }}</td>
+                      <td>₹ {{ h.cash_received|floatformat:2 }}</td>
+                      <td style="font-weight:700;font-variant-numeric:tabular-nums;color:{% if h.variance < 0 %}var(--error){% elif h.variance > 0 %}var(--warning){% else %}var(--success){% endif %}">
+                        {% if h.variance < 0 %}
+                          - ₹ {{ h.variance|stringformat:".2f"|slice:"1:" }}
+                        {% elif h.variance > 0 %}
+                          + ₹ {{ h.variance|floatformat:2 }}
+                        {% else %}
+                          ₹ 0.00
+                        {% endif %}
+                      </td>
+                      <td>
+                        {% if h.variance < 0 %}
+                          <span class="forensic-badge critical">[ CASH SHORTAGE ]</span>
+                        {% elif h.variance > 0 %}
+                          <span class="forensic-badge warning">[ CASH EXCESS ]</span>
+                        {% else %}
+                          <span class="forensic-badge nominal">[ RECONCILED ]</span>
+                        {% endif %}
+                      </td>
+                      <td>
+                        {% if h.variance < 0 %}
+                          <a href="{% url 'salary_add' %}" class="button button-small" style="font-size:10.5px;padding:3px 8px;text-decoration:none;">
+                            {% translate "Deduct in Salary" %}
+                          </a>
+                        {% else %}
+                          <a href="{% url 'handover_detail' h.shift.id h.salesperson.id %}" style="font-size:11px;color:var(--primary);font-weight:600">
+                            {% translate "View Handover ↗" %}
+                          </a>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div style="background:var(--subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;font-size:12px;color:var(--muted)">
+              {% translate "No shift handovers submitted for this business date yet." %}
+            </div>
+          {% endif %}
+        </div>
+
+      </div>
+
+      <!-- Closed & Locked Indicator -->
+      {% if day.status == 'CLOSED' %}
+        <div style="background:var(--subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px 20px;margin-bottom:24px">
+          <p style="margin:0;font-size:13px;font-weight:600;color:var(--text-heading)">
+            🔒 <strong>{% translate "Dated entries through this day are locked." %}</strong>
+          </p>
+          <p style="margin:4px 0 0;font-size:12px;color:var(--muted)">
+            {% translate "Closed by" %} {{ day.closed_by }} {% translate "at" %} {{ day.closed_at }}.
+          </p>
+          {% if day.exception_reason %}
+            <p style="margin:8px 0 0;font-size:12px;color:var(--warning)">
+              <strong>{% translate "Owner exception explanation:" %}</strong> {{ day.exception_reason }}
+            </p>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <!-- Step Action Form -->
+      <form class="control-form" method="post" style="border-top:1px solid var(--border-light);padding-top:20px">
+        {% csrf_token %}
+        <div style="margin-bottom:16px">
+          {{ form.as_p }}
+        </div>
+        
+        <div class="action-buttons" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+          {% if day.status != 'CLOSED' %}
+            <button class="button button-primary" name="action" value="submit">
+              <i data-lucide="send" style="width:14px;height:14px"></i>
+              <span>{% translate "Submit for review" %}</span>
+            </button>
+            {% if can_review %}
+              <button class="button button-secondary" name="action" value="review">
+                <i data-lucide="check" style="width:14px;height:14px"></i>
+                <span>{% translate "Record manager review" %}</span>
+              </button>
+            {% endif %}
+            {% if can_close %}
+              <button class="button button-secondary" name="action" value="close" style="border-color:var(--primary);color:var(--primary)">
+                <i data-lucide="lock" style="width:14px;height:14px"></i>
+                <span>{% translate "Owner close and lock day" %}</span>
+              </button>
+            {% endif %}
+          {% elif user.is_superuser %}
+            <button class="button button-secondary" name="action" value="reopen" style="border-color:var(--error);color:var(--error)">
+              <i data-lucide="unlock" style="width:14px;height:14px"></i>
+              <span>{% translate "Reopen with reason" %}</span>
+            </button>
+          {% endif %}
+        </div>
+      </form>
+
+      <!-- Snapshot Audit Trail -->
+      {% if day.snapshot %}
+        <details style="margin-top:24px;border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 18px">
+          <summary style="font-size:12px;font-weight:600;color:var(--muted);cursor:pointer">
+            📋 {% translate "Saved review snapshot" %} · {{ day.fingerprint|truncatechars:16 }}
+          </summary>
+          <div style="padding-top:12px;font-size:12px;color:var(--text)">
+            <p style="margin:0 0 6px">
+              {% translate "Gross: ₹" %} {{ day.snapshot.gross }} · 
+              {% translate "Expenses: ₹" %} {{ day.snapshot.expense_total }} · 
+              {% translate "Debtor repayments: ₹" %} {{ day.snapshot.repayment_total }}
+            </p>
+            <p style="margin:0 0 6px;font-family:monospace;font-size:11px;color:var(--muted)">
+              {% translate "Fingerprint:" %} {{ day.fingerprint }}
+            </p>
+            {% for issue in day.snapshot.issues %}
+              <p style="margin:2px 0;color:var(--warning)">• {{ issue }}</p>
+            {% endfor %}
+          </div>
+        </details>
+      {% endif %}
+
+    </div>
+  </section>
+
+{% else %}
+  {{ form.errors }}
+{% endif %}
+
+<!-- Closing History & Audit Log -->
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <h2 style="font-size:1rem;margin:0">{% translate "Closing History & Audit Log" %}</h2>
+      <p class="muted" style="margin:2px 0 0">{% translate "Immutable log of all submission, review, closing, and reopening actions." %}</p>
+    </div>
+  </div>
+  <div style="padding:16px 24px">
+    {% for event in history %}
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border-light);font-size:12.5px">
+        <div>
+          <strong>{{ event.action }}</strong>
+          <span style="color:var(--muted);margin-left:8px">by {{ event.actor }}</span>
+          {% if event.reason %}<p style="margin:2px 0 0;color:var(--muted);font-size:11.5px">{{ event.reason }}</p>{% endif %}
+        </div>
+        <span style="color:var(--muted);font-size:11px">{{ event.created_at }}</span>
+      </div>
+    {% empty %}
+      <p style="margin:0;font-size:12px;color:var(--muted)">{% translate "No closing actions recorded." %}</p>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

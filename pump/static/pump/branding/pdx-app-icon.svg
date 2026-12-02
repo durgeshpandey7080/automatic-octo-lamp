@@ -1,0 +1,64 @@
+<svg viewBox="0 0 192 192" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="iconBg" cx="30%" cy="20%" r="90%">
+      <stop offset="0%" stop-color="#162A4D" />
+      <stop offset="60%" stop-color="#080E1A" />
+      <stop offset="100%" stop-color="#04070D" />
+    </radialGradient>
+    <linearGradient id="iconBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06D6FF" />
+      <stop offset="50%" stop-color="#2563FF" />
+      <stop offset="100%" stop-color="rgba(37,99,255,0.1)" />
+    </linearGradient>
+    <linearGradient id="pStrokeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="50%" stop-color="#2563FF" />
+      <stop offset="100%" stop-color="#00D2FF" />
+    </linearGradient>
+    <linearGradient id="dLoopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00F0FF" />
+      <stop offset="60%" stop-color="#2563FF" />
+      <stop offset="100%" stop-color="#0A58CA" />
+    </linearGradient>
+    <linearGradient id="amberWaveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Base -->
+  <rect x="6" y="6" width="180" height="180" rx="42" fill="url(#iconBg)" stroke="url(#iconBorder)" stroke-width="2.5" />
+  
+  <!-- Subtle Inner Glow -->
+  <rect x="7" y="7" width="178" height="178" rx="41" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
+
+  <!-- Centered Scaled Monogram -->
+  <g transform="translate(18, 28) scale(0.38)">
+    <!-- Amber Top Arc -->
+    <path d="M 270 50 C 320 25 360 45 375 70" fill="none" stroke="url(#amberWaveGrad)" stroke-width="8" stroke-linecap="round" />
+    
+    <!-- Circuit Nodes -->
+    <path d="M 290 55 L 320 35 L 350 35" stroke="#00E5FF" stroke-width="4.5" fill="none" stroke-linecap="round" />
+    <circle cx="350" cy="35" r="5" fill="#00E5FF" />
+
+    <!-- P -->
+    <path d="M 90 170 L 135 60 C 185 55 220 75 212 125 C 205 165 165 175 125 175 L 115 195" 
+          fill="none" stroke="url(#pStrokeGrad)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M 75 195 C 95 185 120 180 140 160 C 148 152 144 140 132 148 C 112 160 88 170 75 195 Z" fill="url(#amberWaveGrad)" />
+    
+    <!-- Nozzle Drop -->
+    <circle cx="150" cy="115" r="7" fill="#F59E0B" />
+
+    <!-- D -->
+    <path d="M 185 68 C 245 64 295 92 288 145 C 280 190 230 202 168 200 L 202 182 C 246 182 270 165 272 140 C 275 108 238 82 195 83 Z" fill="url(#dLoopGrad)" />
+    
+    <!-- Bars -->
+    <rect x="200" y="148" width="9" height="18" rx="2.5" fill="#10B981" />
+    <rect x="214" y="136" width="9" height="30" rx="2.5" fill="#10B981" />
+    <rect x="228" y="124" width="9" height="42" rx="2.5" fill="#34D399" />
+
+    <!-- X -->
+    <path d="M 265 200 L 348 68 L 375 68 L 292 200 Z" fill="#00E5FF" />
+    <path d="M 370 200 L 305 108 L 328 95 L 395 200 Z" fill="url(#pStrokeGrad)" />
+  </g>
+</svg>

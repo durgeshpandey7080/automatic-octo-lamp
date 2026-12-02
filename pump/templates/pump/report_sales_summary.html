@@ -1,0 +1,236 @@
+{% extends 'pump/base.html' %}
+{% load i18n %}
+
+{% block content %}
+<div class="page-heading" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;margin-bottom:24px;">
+  <div>
+    <p class="eyebrow">{% translate "OPERATIONAL & REVENUE AUDIT" %}</p>
+    <h1 style="margin:4px 0;font-size:1.75rem;font-weight:700;color:var(--text-main);">{% translate "Monthly Sales Summary" %}</h1>
+    <p class="subheading" style="color:var(--text-muted);font-size:0.9rem;margin:0;">
+      {{ station_name }} &bull; Period: <strong style="color:var(--text-main);">{{ start_date|date:"d M Y" }}</strong> to <strong style="color:var(--text-main);">{{ end_date|date:"d M Y" }}</strong>
+      ({{ active_days_count }} operational day{{ active_days_count|pluralize }}, {{ total_shifts }} shift{{ total_shifts|pluralize }})
+    </p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <a class="button button-secondary" href="{% url 'report_sales_summary_print' %}?start_date={{ start_date_str }}&end_date={{ end_date_str }}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="printer" style="width:16px;height:16px;"></i>
+      {% translate "Print View" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'report_sales_summary_pdf' %}?start_date={{ start_date_str }}&end_date={{ end_date_str }}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;border-color:var(--accent-red, #ef4444);color:var(--accent-red, #ef4444);">
+      <i data-lucide="file-text" style="width:16px;height:16px;"></i>
+      {% translate "Export PDF" %}
+    </a>
+    <a class="button button-secondary" href="{% url 'report_sales_summary_xlsx' %}?start_date={{ start_date_str }}&end_date={{ end_date_str }}" style="display:inline-flex;align-items:center;gap:6px;border-color:var(--accent-green, #10b981);color:var(--accent-green, #10b981);">
+      <i data-lucide="sheet" style="width:16px;height:16px;"></i>
+      {% translate "Export Excel" %}
+    </a>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="panel" style="padding:16px 20px;margin-bottom:24px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:12px;">
+  <form method="get" action="{% url 'report_sales_summary' %}" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <label for="start_date" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "From:" %}</label>
+      <input type="date" id="start_date" name="start_date" value="{{ start_date_str }}" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;">
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <label for="end_date" style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">{% translate "To:" %}</label>
+      <input type="date" id="end_date" name="end_date" value="{{ end_date_str }}" class="input" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border-color, #334155);background:var(--input-bg, #050D18);color:var(--text-main, #ffffff);font-size:0.9rem;">
+    </div>
+    <button type="submit" class="button" style="padding:8px 18px;display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="filter" style="width:15px;height:15px;"></i>
+      {% translate "Filter Report" %}
+    </button>
+    <div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;">
+      <button type="button" class="button button-secondary" onclick="setDateRange('this_month')" style="font-size:0.8rem;padding:6px 12px;">{% translate "This Month" %}</button>
+      <button type="button" class="button button-secondary" onclick="setDateRange('last_month')" style="font-size:0.8rem;padding:6px 12px;">{% translate "Last Month" %}</button>
+      <button type="button" class="button button-secondary" onclick="setDateRange('last_7')" style="font-size:0.8rem;padding:6px 12px;">{% translate "Last 7 Days" %}</button>
+      <button type="button" class="button button-secondary" onclick="setDateRange('last_30')" style="font-size:0.8rem;padding:6px 12px;">{% translate "Last 30 Days" %}</button>
+    </div>
+  </form>
+</div>
+
+<!-- KPI Cards Grid -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:16px;margin-bottom:28px;">
+  <!-- Total Turnover -->
+  <div class="panel" style="padding:18px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #3b82f6;border-radius:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:600;">{% translate "Gross Turnover" %}</span>
+      <i data-lucide="indian-rupee" style="width:18px;height:18px;color:#3b82f6;"></i>
+    </div>
+    <div style="font-size:1.6rem;font-weight:700;color:var(--text-main, #ffffff);margin-bottom:4px;">
+      ₹ {{ total_gross_turnover|floatformat:2 }}
+    </div>
+    <div style="font-size:0.8rem;color:var(--text-muted);">
+      {% translate "Fuel:" %} ₹ {{ total_fuel_amount|floatformat:2 }} + {% translate "Lube:" %} ₹ {{ total_lube_amount|floatformat:2 }}
+    </div>
+  </div>
+
+  <!-- Total Fuel Litres -->
+  <div class="panel" style="padding:18px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #00c8ff;border-radius:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:600;">{% translate "Total Fuel Volume" %}</span>
+      <i data-lucide="droplet" style="width:18px;height:18px;color:#00c8ff;"></i>
+    </div>
+    <div style="font-size:1.6rem;font-weight:700;color:var(--text-main, #ffffff);margin-bottom:4px;">
+      {{ total_fuel_litres|floatformat:3 }} <span style="font-size:1rem;font-weight:500;color:var(--text-muted);">L</span>
+    </div>
+    <div style="font-size:0.8rem;color:var(--text-muted);">
+      {% translate "Avg / Day:" %} {{ avg_daily_litres|floatformat:1 }} L
+    </div>
+  </div>
+
+  <!-- Petrol MS -->
+  <div class="panel" style="padding:18px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #10b981;border-radius:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:600;">{% translate "Petrol (MS) Sales" %}</span>
+      <span class="status-tag success" style="font-size:0.75rem;padding:2px 6px;">MS</span>
+    </div>
+    <div style="font-size:1.4rem;font-weight:700;color:var(--text-main, #ffffff);margin-bottom:4px;">
+      {{ total_ms_litres|floatformat:3 }} <span style="font-size:0.9rem;font-weight:500;color:var(--text-muted);">L</span>
+    </div>
+    <div style="font-size:0.8rem;color:var(--text-muted);">
+      ₹ {{ total_ms_amount|floatformat:2 }}
+    </div>
+  </div>
+
+  <!-- Diesel HSD -->
+  <div class="panel" style="padding:18px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #f59e0b;border-radius:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:600;">{% translate "Diesel (HSD) Sales" %}</span>
+      <span class="status-tag warning" style="font-size:0.75rem;padding:2px 6px;">HSD</span>
+    </div>
+    <div style="font-size:1.4rem;font-weight:700;color:var(--text-main, #ffffff);margin-bottom:4px;">
+      {{ total_hsd_litres|floatformat:3 }} <span style="font-size:0.9rem;font-weight:500;color:var(--text-muted);">L</span>
+    </div>
+    <div style="font-size:0.8rem;color:var(--text-muted);">
+      ₹ {{ total_hsd_amount|floatformat:2 }}
+    </div>
+  </div>
+
+  <!-- Daily Average Revenue -->
+  <div class="panel" style="padding:18px 20px;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-top:3px solid #8b5cf6;border-radius:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:600;">{% translate "Daily Avg Revenue" %}</span>
+      <i data-lucide="trending-up" style="width:18px;height:18px;color:#8b5cf6;"></i>
+    </div>
+    <div style="font-size:1.4rem;font-weight:700;color:var(--text-main, #ffffff);margin-bottom:4px;">
+      ₹ {{ avg_daily_revenue|floatformat:2 }}
+    </div>
+    <div style="font-size:0.8rem;color:var(--text-muted);">
+      {{ active_days_count }} active operational days
+    </div>
+  </div>
+</div>
+
+<!-- Day-by-Day Table -->
+<div class="panel" style="padding:0;background:var(--card-bg, #0C1A2B);border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:12px;overflow:hidden;">
+  <div style="padding:16px 20px;border-bottom:1px solid var(--border-color, rgba(255,255,255,0.08));display:flex;justify-content:space-between;align-items:center;">
+    <h2 style="font-size:1.1rem;font-weight:600;margin:0;color:var(--text-main);">{% translate "Day-by-Day Fuel & Revenue Breakdown" %}</h2>
+    <span style="font-size:0.85rem;color:var(--text-muted);">Showing daily dispense and turnover</span>
+  </div>
+  
+  <div style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;text-align:left;font-size:0.88rem;">
+      <thead>
+        <tr style="background:rgba(255,255,255,0.02);border-bottom:1px solid var(--border-color, rgba(255,255,255,0.08));color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:0.05em;">
+          <th style="padding:12px 16px;">{% translate "Date" %}</th>
+          <th style="padding:12px 14px;text-align:center;">{% translate "Shifts" %}</th>
+          <th style="padding:12px 14px;text-align:right;">{% translate "Petrol MS (L)" %}</th>
+          <th style="padding:12px 14px;text-align:right;">{% translate "MS Amt (₹)" %}</th>
+          <th style="padding:12px 14px;text-align:right;">{% translate "Diesel HSD (L)" %}</th>
+          <th style="padding:12px 14px;text-align:right;">{% translate "HSD Amt (₹)" %}</th>
+          <th style="padding:12px 14px;text-align:right;color:var(--accent-blue, #00c8ff);">{% translate "Total Vol (L)" %}</th>
+          <th style="padding:12px 14px;text-align:right;">{% translate "Lube (₹)" %}</th>
+          <th style="padding:12px 16px;text-align:right;font-weight:700;color:var(--text-main);">{% translate "Gross Total (₹)" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in day_rows %}
+        {% if row.shifts_count > 0 or row.gross_total > 0 %}
+        <tr style="border-bottom:1px solid var(--border-color, rgba(255,255,255,0.05));transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+          <td style="padding:12px 16px;font-weight:600;color:var(--text-main);">
+            {{ row.date|date:"d M Y" }} <span style="font-size:0.75rem;color:var(--text-muted);font-weight:normal;">({{ row.date|date:"D" }})</span>
+          </td>
+          <td style="padding:12px 14px;text-align:center;">
+            <span class="status-tag info" style="font-size:0.75rem;padding:2px 8px;">{{ row.shifts_count }}</span>
+          </td>
+          <td style="padding:12px 14px;text-align:right;font-family:monospace;color:var(--text-main);">
+            {{ row.ms_litres|floatformat:3 }}
+          </td>
+          <td style="padding:12px 14px;text-align:right;font-family:monospace;color:var(--text-main);">
+            {{ row.ms_amount|floatformat:2 }}
+          </td>
+          <td style="padding:12px 14px;text-align:right;font-family:monospace;color:var(--text-main);">
+            {{ row.hsd_litres|floatformat:3 }}
+          </td>
+          <td style="padding:12px 14px;text-align:right;font-family:monospace;color:var(--text-main);">
+            {{ row.hsd_amount|floatformat:2 }}
+          </td>
+          <td style="padding:12px 14px;text-align:right;font-family:monospace;font-weight:600;color:var(--accent-blue, #00c8ff);">
+            {{ row.fuel_litres|floatformat:3 }}
+          </td>
+          <td style="padding:12px 14px;text-align:right;font-family:monospace;color:var(--text-muted);">
+            {{ row.lube_amount|floatformat:2 }}
+          </td>
+          <td style="padding:12px 16px;text-align:right;font-family:monospace;font-weight:700;color:var(--accent-green, #10b981);">
+            ₹ {{ row.gross_total|floatformat:2 }}
+          </td>
+        </tr>
+        {% endif %}
+        {% empty %}
+        <tr>
+          <td colspan="9" style="padding:32px;text-align:center;color:var(--text-muted);">
+            <i data-lucide="inbox" style="width:36px;height:36px;margin-bottom:8px;opacity:0.5;"></i>
+            <p style="margin:0;font-size:0.95rem;">{% translate "No sales or shifts recorded in this date range." %}</p>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot style="background:rgba(255,255,255,0.03);border-top:2px solid var(--border-color, rgba(255,255,255,0.15));font-weight:700;font-size:0.9rem;">
+        <tr>
+          <td style="padding:14px 16px;color:var(--text-main);text-transform:uppercase;">{% translate "Grand Total" %}</td>
+          <td style="padding:14px 14px;text-align:center;color:var(--text-main);">{{ total_shifts }}</td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--text-main);">{{ total_ms_litres|floatformat:3 }}</td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--text-main);">₹ {{ total_ms_amount|floatformat:2 }}</td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--text-main);">{{ total_hsd_litres|floatformat:3 }}</td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--text-main);">₹ {{ total_hsd_amount|floatformat:2 }}</td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--accent-blue, #00c8ff);">{{ total_fuel_litres|floatformat:3 }}</td>
+          <td style="padding:14px 14px;text-align:right;font-family:monospace;color:var(--text-muted);">₹ {{ total_lube_amount|floatformat:2 }}</td>
+          <td style="padding:14px 16px;text-align:right;font-family:monospace;font-size:1rem;color:var(--accent-green, #10b981);">₹ {{ total_gross_turnover|floatformat:2 }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+<script>
+function setDateRange(range) {
+  const startInput = document.getElementById('start_date');
+  const endInput = document.getElementById('end_date');
+  const now = new Date();
+  let start = new Date();
+  let end = new Date();
+
+  if (range === 'this_month') {
+    start = new Date(now.getFullYear(), now.getMonth(), 1);
+    end = now;
+  } else if (range === 'last_month') {
+    start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    end = new Date(now.getFullYear(), now.getMonth(), 0);
+  } else if (range === 'last_7') {
+    start = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
+    end = now;
+  } else if (range === 'last_30') {
+    start = new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000);
+    end = now;
+  }
+
+  const fmt = (d) => d.toISOString().split('T')[0];
+  startInput.value = fmt(start);
+  endInput.value = fmt(end);
+  startInput.form.submit();
+}
+</script>
+{% endblock %}

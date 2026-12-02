@@ -27,6 +27,7 @@ SOURCES = {
     'BankReconciliation': ['settlement_date'],
     'SalesReceipt': ['reading__shift__date', 'lube_sale__shift__date'],
     'FuelPurchase': ['date', 'delivery__date'], 'SupplierPayment': ['date'], 'SupplierCredit': ['date'],
+    'FuelStockAdjustment': ['date'],
 }
 
 

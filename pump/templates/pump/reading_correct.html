@@ -1,0 +1,163 @@
+{% extends 'pump/base.html' %}
+{% load i18n interface %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">{% translate "AUTHORIZED CORRECTION" %}</p>
+        <h1>{% translate "Correct Nozzle" %} {{ reading.nozzle.number }} {% translate "Reading" %}</h1>
+        <p class="subheading">{{ reading.nozzle.tank.fuel }} · Shift {{ shift.number }} · {{ shift.date|date:"l, d F Y" }}</p>
+    </div>
+    <a class="button button-secondary" href="{% url 'shift_reconcile' shift.id %}">← {% translate "Back to Reconciliation" %}</a>
+</div>
+
+<div class="explainer">
+    <strong>{% translate "Audit Trail Security Notice" %}</strong>
+    <p>{% translate "All edits to meter readings are recorded in the permanent audit register with before and after snapshots, your user identity, timestamp, and mandatory authorization reason. Historical readings are never silently overwritten." %}</p>
+</div>
+
+<!-- Current Saved Reading Summary -->
+<div class="metrics">
+    <article class="metric">
+        <div class="metric-label">{% translate "Opening Metres" %}</div>
+        <p class="metric-value">{{ reading.opening_litres|floatformat:3 }} L</p>
+        <p>{% if reading.opening_rupees != None %}Rupees: ₹{{ reading.opening_rupees|floatformat:2 }}{% else %}No Rupee Start{% endif %}</p>
+    </article>
+    <article class="metric">
+        <div class="metric-label">{% translate "Current Closing" %}</div>
+        <p class="metric-value">{{ reading.closing_litres|floatformat:3 }} L</p>
+        <p>{% if reading.closing_rupees != None %}Rupees: ₹{{ reading.closing_rupees|floatformat:2 }}{% else %}No Rupee Close{% endif %}</p>
+    </article>
+    <article class="metric">
+        <div class="metric-label">{% translate "Current Sold" %}</div>
+        <p class="metric-value">{{ reading.litres_sold|floatformat:3 }} L</p>
+        <p>Testing: {{ reading.testing_litres|floatformat:3 }} L</p>
+    </article>
+    <article class="metric">
+        <div class="metric-label">{% translate "Current Amount" %}</div>
+        <p class="metric-value">{% if reading.expected_amount != None %}₹{{ reading.expected_amount|floatformat:2 }}{% else %}—{% endif %}</p>
+        <p>Rate: ₹{{ reading.unit_price|floatformat:2 }}/L</p>
+    </article>
+</div>
+
+<!-- Correction Form -->
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>{% translate "Authorized Meter Correction Form" %}</h2>
+            <p class="muted">{% translate "Update the closing readings, test fuel, or meter rollover settings. Opening metres are anchored to previous shift." %}</p>
+        </div>
+    </div>
+    <form method="post" class="ledger-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="field-error" style="color:#b91c1c; font-weight:600; margin-bottom:12px;">
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div class="form-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+            <div class="field">
+                {{ form.closing_litres.label_tag }}
+                {{ form.closing_litres }}
+                {{ form.closing_litres.errors }}
+            </div>
+            <div class="field">
+                {{ form.testing_litres.label_tag }}
+                {{ form.testing_litres }}
+                {{ form.testing_litres.errors }}
+            </div>
+            <div class="field">
+                {{ form.closing_rupees.label_tag }}
+                {{ form.closing_rupees }}
+                {{ form.closing_rupees.errors }}
+            </div>
+            <div class="field">
+                {{ form.remarks.label_tag }}
+                {{ form.remarks }}
+                {{ form.remarks.errors }}
+            </div>
+        </div>
+
+        <details style="margin: 14px 0; background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:10px;">
+            <summary style="font-weight:600; cursor:pointer; color:#0b2545;">
+                {% translate "Dispenser Meter Rollover / Reset Settings (Optional)" %}
+            </summary>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:10px;">
+                <div class="field">
+                    <label>{{ form.is_rollover }} {{ form.is_rollover.label }}</label>
+                </div>
+                <div class="field">
+                    {{ form.meter_max_capacity.label_tag }}
+                    {{ form.meter_max_capacity }}
+                    {{ form.meter_max_capacity.errors }}
+                </div>
+                <div class="field" style="grid-column: span 2;">
+                    {{ form.rollover_reason.label_tag }}
+                    {{ form.rollover_reason }}
+                    {{ form.rollover_reason.errors }}
+                </div>
+                <div class="field">
+                    <label>{{ form.rupee_is_rollover }} {{ form.rupee_is_rollover.label }}</label>
+                </div>
+                <div class="field">
+                    {{ form.rupee_max_capacity.label_tag }}
+                    {{ form.rupee_max_capacity }}
+                    {{ form.rupee_max_capacity.errors }}
+                </div>
+            </div>
+        </details>
+
+        <div class="field" style="background:#eff6ff; padding:12px; border-radius:4px; border:1px solid #bfdbfe; margin-top:12px;">
+            <label style="font-weight:700; color:#1e40af;">
+                {{ form.reason.label_tag }}
+            </label>
+            {{ form.reason }}
+            {{ form.reason.errors }}
+            <small style="color:#1e3a8a;">{% translate "A clear, documented explanation is required by petroleum audit rules (e.g. 'Closing metre misread by operator; verified with physical dispenser totalizer photograph')." %}</small>
+        </div>
+
+        <div style="margin-top:16px; display:flex; gap:10px;">
+            <button type="submit" class="button">✓ {% translate "Save Authorized Correction &amp; Log Audit Event" %}</button>
+            <a class="button button-secondary" href="{% url 'shift_reconcile' shift.id %}">{% translate "Cancel" %}</a>
+        </div>
+    </form>
+</section>
+
+<!-- Audit History for this Reading -->
+{% if audit_history %}
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>{% translate "Audit History for this Nozzle Reading" %}</h2>
+            <p class="muted">{% translate "Chronological log of all corrections performed on Nozzle" %} {{ reading.nozzle.number }}.</p>
+        </div>
+    </div>
+    <div class="scroll">
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th>{% translate "Timestamp" %}</th>
+                    <th>{% translate "Authorized By" %}</th>
+                    <th>{% translate "Reason Given" %}</th>
+                    <th>{% translate "Closing Litres (Before → After)" %}</th>
+                    <th>{% translate "Sold Litres (Before → After)" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for audit in audit_history %}
+                <tr>
+                    <td>{{ audit.created_at|date:"d M Y, H:i:s" }}</td>
+                    <td><strong>{{ audit.actor }}</strong></td>
+                    <td>{{ audit.reason }}</td>
+                    <td>{{ audit.before.closing_litres }} → <strong>{{ audit.after.closing_litres }}</strong></td>
+                    <td>{{ audit.before.litres_sold }} L → <strong>{{ audit.after.litres_sold }} L</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% endblock %}

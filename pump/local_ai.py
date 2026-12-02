@@ -35,7 +35,7 @@ def verified_checks(facts,language):
     def add(code,key,en,hi):checks.append({'id':code+'_'+key,'text':hi if hindi else en})
     for f in facts:
         code=f['station'];v=f['figures']
-        label={'station1':'Hamara Pump Narai','station2':'Shree Govind KSK'}[code]
+        label={'station1':'Hamara Pump Narai','station2':'IOCL Shree Govind KSK'}[code]
         status.append((f"{label}: दिन {'पूरा' if f['complete_day'] else 'अधूरा'}; {f['shifts']}/2 शिफ्ट, {f['readings']}/16 रीडिंग। बिक्री व अन्य आय Rs {v['net_sales']}." if hindi else f"{label}: {'complete' if f['complete_day'] else 'incomplete'} day; {f['shifts']}/2 shifts, {f['readings']}/16 readings. Net sales plus other income Rs {v['net_sales']}."))
         if not f['complete_day']:add(code,'day',f'{label}: Complete and review the missing shift/readings/handovers before closing the day.',f'{label}: दिन बंद करने से पहले बाकी शिफ्ट, रीडिंग और हैंडओवर पूरे करके जाँचें।')
         if not f['cash_opening_available'] or not f['bank_opening_available']:add(code,'opening',f'{label}: Review missing cash/bank opening accounts for this date; balances are provisional.',f'{label}: इस तारीख के नकद/बैंक शुरुआती खाते जाँचें; शेष राशि अभी अस्थायी है।')

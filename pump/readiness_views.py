@@ -13,8 +13,8 @@ def setup_readiness(request):
     checks = [
         {'name':'Tank configuration', 'state':'Needs physical verification',
          'detail':f'{len(tanks)} tanks configured. Capacities and nozzle mappings cannot be verified from software alone.', 'link':'admin:pump_tank_changelist'},
-        {'name':'Eight nozzles', 'state':'Configured' if [n.number for n in nozzles]==list(range(1,9)) else 'Missing configuration',
-         'detail':f'{len(nozzles)} nozzles configured. Verify that each is connected to the actual tank shown below.', 'link':'admin:pump_nozzle_changelist'},
+        {'name':f'{len(nozzles)} nozzles' if len(nozzles) in (4,8) else 'Eight nozzles', 'state':'Configured' if [n.number for n in nozzles]==list(range(1,len(nozzles)+1)) and len(nozzles) in (4,8) else 'Missing configuration',
+         'detail':f'{len(nozzles)} nozzles configured across {2 if len(nozzles) in (4,8) else 1} dispensing units. Verify that each is connected to the actual tank shown below.', 'link':'admin:pump_nozzle_changelist'},
         {'name':'Opening tank stock', 'state':'Recorded' if tanks and TankOpening.objects.count()==len(tanks) else 'Not complete',
          'detail':f'{TankOpening.objects.count()} tank openings recorded. Actual measured stock and a business date are required.', 'link':'tank_stock'},
         {'name':'Cash and bank openings', 'state':'Recorded; reconcile to actual balances' if MoneyAccount.objects.exists() else 'Not entered',

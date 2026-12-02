@@ -1,5 +1,74 @@
-{% extends "admin/base.html" %}{% load i18n interface %}
+{% extends "admin/base.html" %}{% load i18n interface static %}
 {% block title %}{{ title|ui }} | {{ station_name }} | {{ software_name }}{% endblock %}
-{% block branding %}<div id="site-name"><a href="{% url 'admin:index' %}">{{ software_name }}</a></div><div style="font-size:14px;margin:8px 0">{% translate "Station:" %} <strong>{{ station_name }}</strong></div>{% endblock %}
-{% block extrastyle %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'pump/switcher.css' %}?v=1">{% endblock %}
-{% block nav-global %}{% if user.is_authenticated %}{% include 'pump/organisation_switcher.html' %}{% endif %}<a href="http://127.0.0.1:8000/organisations/" style="padding:16px">{% translate "Switch organisation" %}</a>{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'pump/switcher.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'pump/premium.css' %}?v=7">
+<link rel="stylesheet" href="{% static 'pump/admin_theme.css' %}?v=3">
+{% endblock %}
+
+{% block branding %}
+<div class="admin-brand-header">
+  <div class="admin-brand-logo">
+    <span class="admin-brand-icon">⛽</span>
+    <div class="admin-brand-text">
+      <a href="{% url 'admin:index' %}" class="admin-site-title">{{ software_name }}</a>
+      <span class="admin-sub-tag">{% translate "Administration Console" %}</span>
+    </div>
+  </div>
+  <div class="admin-station-badge">
+    <span class="admin-station-dot">●</span>
+    <span class="admin-station-name">{{ station_name }}</span>
+    <span class="admin-station-pill-tag">{% if station_code == 'station2' %}IOCL{% else %}HPCL{% endif %}</span>
+  </div>
+  <a href="{% url 'entry' %}" class="admin-back-btn" title="{% translate 'Return to Main Operational Dashboard' %}">
+    <span aria-hidden="true">←</span> {% translate "Back to Dashboard" %}
+  </a>
+</div>
+{% endblock %}
+
+{% block usertools %}
+{% if has_permission %}
+<div id="user-tools">
+  {% block welcome-msg %}
+  <span class="admin-user-pill">
+    <span class="admin-user-avatar">👤</span>
+    <span class="admin-user-greeting">{% translate 'Welcome,' %}</span>
+    <strong>{% firstof user.get_short_name user.get_username %}</strong>
+    {% if user.is_superuser %}<span class="admin-role-badge">Superadmin</span>{% endif %}
+  </span>
+  {% endblock %}
+  {% block userlinks %}
+  <a href="{% url 'entry' %}" class="admin-tool-link">{% translate 'Dashboard' %}</a>
+  {% if user.has_usable_password %}
+  <a href="{% url 'admin:password_change' %}" class="admin-tool-link">{% translate 'Change password' %}</a>
+  {% endif %}
+  <form id="logout-form" method="post" action="{% url 'admin:logout' %}" style="display:inline-block;margin:0">
+    {% csrf_token %}
+    <button type="submit" class="admin-logout-btn">{% translate 'Log out' %}</button>
+  </form>
+  {% include "admin/color_theme_toggle.html" %}
+  {% endblock %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block nav-global %}
+{% if user.is_authenticated and user.is_superuser and station_links %}
+<div class="admin-topbar-actions">
+  <div class="station-selector-pill admin-switcher-container">
+    {% include 'pump/organisation_switcher.html' %}
+  </div>
+  <a href="{% url 'organisations' %}" class="admin-org-overview-link" title="{% translate 'All Stations Overview' %}">
+    <span>🏢</span> {% translate "All Stations" %}
+  </a>
+  <a href="{% url 'owner_dashboard' %}" class="admin-owner-link" title="{% translate 'Owner Multi-Station Executive Dashboard' %}">
+    <span>📊</span> {% translate "Owner View" %}
+  </a>
+</div>
+{% endif %}
+{% endblock %}

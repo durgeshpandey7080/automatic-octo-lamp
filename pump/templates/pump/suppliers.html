@@ -1,1 +1,151 @@
-{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}<div class="page-heading"><div><p class="eyebrow">{% translate "FUEL PURCHASES & PAYABLES" %}</p><h1>{% translate "Supplier accounts" %}</h1><p class="subheading">{{ station_name }} {% translate "· Invoice costs, partial payments and outstanding balances." %}</p></div><div class="action-row"><a class="button button-secondary" href="{% url 'supplier_add' 'supplier' %}">{% translate "Add supplier" %}</a><a class="button" href="{% url 'supplier_add' 'purchase' %}">{% translate "Link purchase invoice" %}</a></div></div><div class="metrics manager-metrics"><article class="metric"><div class="metric-label">{% translate "Outstanding supplier balance" %}</div><p class="metric-value">Rs {{ total_due|floatformat:2 }}</p><p class="metric-foot">{% translate "Active invoices less saved payments and agreed credit notes" %}</p></article><article class="metric"><div class="metric-label">{% translate "Supplier accounts" %}</div><p class="metric-value">{{ suppliers|length }}</p><p class="metric-foot">{% translate "Including inactive suppliers with remaining balances" %}</p></article></div><div class="explainer">{% translate "Link invoices to deliveries already recorded in Tank stock. No stock is added a second time." %}<p>{% translate "Freight here means charges billed by the supplier. A delivery shortage is shown as a quantity difference; only an actual supplier credit note reduces the amount payable." %}</p></div><section class="panel"><div class="panel-heading"><h2>{% translate "Suppliers" %}</h2></div><div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Supplier" %}</th><th>{% translate "Phone" %}</th><th>{% translate "Status" %}</th><th>{% translate "Outstanding" %}</th></tr></thead><tbody>{% for s in suppliers %}<tr><td><a href="{% url 'supplier_detail' s.pk %}">{{ s.name }} ↗</a></td><td>{{ s.phone|default:'—' }}</td><td>{% if s.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}</td><td>Rs {{ s.outstanding|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="4">{% translate "No supplier accounts yet. Add your actual supplier; no balances have been assumed." %}</td></tr>{% endfor %}</tbody></table></div></section><section class="panel"><div class="panel-heading"><h2>{% translate "Latest 100 purchase invoices" %}</h2></div><div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Bill / supplier invoice" %}</th><th>{% translate "Date / supplier" %}</th><th>{% translate "Tank" %}</th><th>{% translate "Billed / received L" %}</th><th>{% translate "Variance L" %}</th><th>{% translate "Fuel cost" %}</th><th>{% translate "Freight" %}</th><th>{% translate "Total" %}</th><th>{% translate "Due" %}</th></tr></thead><tbody>{% for p in purchases %}<tr><td><a href="{% url 'supplier_detail' p.supplier_id %}#purchase-{{ p.pk }}">{{ p.number }}</a><small>{{ p.supplier_invoice }}{% if p.voided %} {% translate "· VOID" %}{% endif %}</small></td><td>{{ p.date }}<small>{{ p.supplier }}</small></td><td>{{ p.delivery.tank }}</td><td>{{ p.invoiced_litres }} / {{ p.delivery.litres }}</td><td>{{ p.delivery_variance }}</td><td>{{ p.fuel_cost }}</td><td>{{ p.freight }}</td><td>{{ p.total }}</td><td>{% if p.voided %}{% translate "Void" %}{% else %}{{ p.outstanding }}{% endif %}</td></tr>{% empty %}<tr><td colspan="9">{% translate "No purchase invoices linked yet." %}</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
+{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "FUEL PURCHASES & PAYABLES" %}</p>
+    <h1>{% translate "Supplier accounts" %}</h1>
+    <p class="subheading">{{ station_name }} {% translate "· Invoice costs, partial payments and outstanding balances." %}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <a class="button button-secondary" href="{% url 'supplier_add' 'supplier' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="user-plus" style="width:15px;height:15px;"></i>
+      {% translate "Add supplier" %}
+    </a>
+    <a class="button" href="{% url 'supplier_add' 'purchase' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="receipt" style="width:15px;height:15px;"></i>
+      {% translate "Link purchase invoice" %}
+    </a>
+  </div>
+</div>
+
+<!-- Metrics Overview -->
+<div class="metrics manager-metrics">
+  <article class="metric" style="border-left:4px solid var(--danger);">
+    <div class="metric-label">
+      {% translate "Outstanding supplier balance" %}
+      <span class="metric-icon red"><i data-lucide="indian-rupee" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value" style="color:var(--danger);font-variant-numeric:tabular-nums;">Rs {{ total_due|floatformat:2 }}</p>
+    <p class="metric-foot">{% translate "Active invoices less saved payments and agreed credit notes" %}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Supplier accounts" %}
+      <span class="metric-icon teal"><i data-lucide="building" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">{{ suppliers|length }}</p>
+    <p class="metric-foot">{% translate "Including inactive suppliers with remaining balances" %}</p>
+  </article>
+</div>
+
+<div class="explainer" style="margin-bottom:24px;border-left:4px solid var(--primary);background:var(--subtle);padding:14px 18px;border-radius:8px;font-size:0.875rem;line-height:1.6;">
+  <p style="margin:0 0 6px;">{% translate "Link invoices to deliveries already recorded in Tank stock. No stock is added a second time." %}</p>
+  <p style="margin:0;color:var(--text-muted);font-size:0.8rem;">{% translate "Freight here means charges billed by the supplier. A delivery shortage is shown as a quantity difference; only an actual supplier credit note reduces the amount payable." %}</p>
+</div>
+
+<!-- Suppliers Directory Panel -->
+<section class="panel" style="margin-bottom:28px;">
+  <div class="panel-heading">
+    <h2>{% translate "Suppliers" %}</h2>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Supplier" %}</th>
+          <th>{% translate "Phone" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th style="text-align:right;">{% translate "Outstanding" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in suppliers %}
+        <tr>
+          <td>
+            <a href="{% url 'supplier_detail' s.pk %}" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--primary);">
+              {{ s.name }}
+              <i data-lucide="arrow-up-right" style="width:13px;height:13px;"></i>
+            </a>
+          </td>
+          <td>{{ s.phone|default:'—' }}</td>
+          <td>
+            <span class="status-tag {% if s.active %}balanced{% else %}pending{% endif %}">
+              {% if s.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}
+            </span>
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--danger);">
+            Rs {{ s.outstanding|floatformat:2 }}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="4" style="text-align:center;padding:24px;color:var(--text-muted);">
+            {% translate "No supplier accounts yet. Add your actual supplier; no balances have been assumed." %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Latest 100 Invoices Panel -->
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{% translate "Latest 100 purchase invoices" %}</h2>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Bill / supplier invoice" %}</th>
+          <th>{% translate "Date / supplier" %}</th>
+          <th>{% translate "Tank" %}</th>
+          <th style="text-align:right;">{% translate "Billed / received L" %}</th>
+          <th style="text-align:right;">{% translate "Variance L" %}</th>
+          <th style="text-align:right;">{% translate "Fuel cost" %}</th>
+          <th style="text-align:right;">{% translate "Freight" %}</th>
+          <th style="text-align:right;">{% translate "Total" %}</th>
+          <th style="text-align:right;">{% translate "Due" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in purchases %}
+        <tr>
+          <td>
+            <a href="{% url 'supplier_detail' p.supplier_id %}#purchase-{{ p.pk }}" style="font-weight:600;color:var(--primary);">
+              {{ p.number }}
+            </a>
+            <small style="display:block;color:var(--text-muted);">
+              {{ p.supplier_invoice }}
+              {% if p.voided %} <span class="status-tag pending" style="font-size:0.65rem;">VOID</span>{% endif %}
+            </small>
+          </td>
+          <td>
+            <strong>{{ p.date }}</strong>
+            <small style="display:block;color:var(--text-muted);">{{ p.supplier }}</small>
+          </td>
+          <td>{{ p.delivery.tank }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ p.invoiced_litres }} / {{ p.delivery.litres }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:{% if p.delivery_variance == 0 %}var(--success){% elif p.delivery_variance < 0 %}var(--danger){% else %}var(--warning){% endif %};font-weight:600;">
+            {{ p.delivery_variance }}
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ p.fuel_cost }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ p.freight }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">{{ p.total }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:{% if p.voided %}var(--text-muted){% else %}var(--danger){% endif %};">
+            {% if p.voided %}{% translate "Void" %}{% else %}{{ p.outstanding }}{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="9" style="text-align:center;padding:24px;color:var(--text-muted);">
+            {% translate "No purchase invoices linked yet." %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

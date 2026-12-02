@@ -3,7 +3,7 @@
   const form = document.getElementById('handover-form');
   if (!form) return;
   const cents = (value) => {
-    if (!/^\d+(\.\d{0,2})?$/.test(value)) return null;
+    if (!value || !/^\d+(\.\d{0,2})?$/.test(value)) return null;
     const [whole, fraction = ''] = value.split('.');
     return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
   };
@@ -13,8 +13,11 @@
   };
   const expected = cents(form.dataset.expectedSales);
   const update = () => {
-    const fields = ['cash_received', 'card', 'paytm_business', 'phonepe_business', 'credit_sales', 'expenses'];
-    const values = fields.map((name) => cents(form.elements[name].value));
+    const fields = ['cash_received', 'card', 'drivetrack_plus', 'paytm_business', 'phonepe_business', 'credit_sales', 'expenses'];
+    const values = fields.map((name) => {
+      const el = form.elements[name];
+      return el ? cents(el.value.trim()) : 0n;
+    });
     const cashOutput = document.getElementById('expected-cash-preview');
     const balance = document.getElementById('handover-balance');
     if (expected === null || values.some((value) => value === null)) {
@@ -23,13 +26,13 @@
       balance.className = '';
       return;
     }
-    const [cash, card, paytm, phonepe, credit, expenses] = values;
+    const [cash, card, drivetrack, paytm, phonepe, credit, expenses] = values;
     const adjustmentText = form.dataset.cashAdjustment || '0';
     const adjustment = adjustmentText.startsWith('-') ? -(cents(adjustmentText.slice(1)) || 0n) : (cents(adjustmentText) || 0n);
-    const due = expected + adjustment - card - paytm - phonepe - credit - expenses;
+    const due = expected + adjustment - card - drivetrack - paytm - phonepe - credit - expenses;
     if (due < 0n) {
       cashOutput.textContent = '-';
-      balance.textContent = 'Card + Paytm for Business + PhonePe Business + credit sales + expenses exceed recorded sales. Check the amounts.';
+      balance.textContent = 'Card + Drive Track Plus + Paytm for Business + PhonePe Business + credit sales + expenses exceed recorded sales. Check the amounts.';
       balance.className = 'shortage-text';
       return;
     }
@@ -41,5 +44,6 @@
       ' - add an explanation before saving.';
   };
   form.addEventListener('input', update);
+  form.addEventListener('change', update);
   update();
 })();

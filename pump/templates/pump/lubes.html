@@ -1,6 +1,150 @@
 {% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
-<div class="page-heading"><div><p class="eyebrow">{% translate "LUBRICANTS" %}</p><h1>{% translate "Lube products & sales" %}</h1><p class="subheading">{% translate "Different products, different rates. Every sale keeps the rate used." %}</p></div><div class="action-row"><a class="button button-secondary" href="{% url 'lube_product_add' %}">{% translate "＋ Add product" %}</a><a class="button" href="{% url 'lube_sale_add' %}">{% translate "Record lube sale →" %}</a></div></div>
-<div class="next-shift"><span class="next-icon">₹</span><div><strong>{% translate "Recorded lube sales: ₹" %} {{ total_sales|floatformat:2 }}</strong><p>{% translate "All business dates · Product quantities use bottles, cans, pieces, packs or litres as configured." %}</p></div></div>
-<section class="panel"><div class="panel-heading"><div><h2>{% translate "Your lube products" %}</h2><p class="muted">{% translate "Set a separate name, pack size and price for each item. Prices below are current product rates." %}</p></div></div>{% if products %}<div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Product / pack" %}</th><th>{% translate "Sales unit" %}</th><th>{% translate "Current rate" %}</th><th>{% translate "Status" %}</th><th>{% translate "Action" %}</th></tr></thead><tbody>{% for product in products %}<tr><th>{{ product.name }}</th><td>{{ product.get_unit_display }}</td><td>₹ {{ product.selling_price|floatformat:2 }}</td><td>{% if product.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}</td><td><a href="{% url 'lube_product_edit' product.pk %}">{% translate "Edit product / rate →" %}</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><span class="empty-icon">▱</span><h3>{% translate "Add your lube range" %}</h3><p>{% translate "Enter the real product names, pack sizes and rates used at" %} {{ station_name }}.</p><a href="{% url 'lube_product_add' %}">{% translate "Add first lube product →" %}</a></div>{% endif %}</section>
-<section class="panel"><div class="panel-heading"><div><h2>{% translate "Latest 100 lube sales" %}</h2><p class="muted">{% translate "Amounts flow into the assigned salesperson's shift sales once. Saved sales are read-only." %}</p></div></div>{% if sales %}<div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Shift / reference" %}</th><th>{% translate "Salesperson" %}</th><th>{% translate "Product" %}</th><th>{% translate "Quantity" %}</th><th>{% translate "Saved rate" %}</th><th>{% translate "Amount" %}</th></tr></thead><tbody>{% for sale in sales %}<tr><th>{{ sale.shift }}<small>{{ sale.reference }}</small></th><td>{{ sale.salesperson }}</td><td>{{ sale.product.name }}</td><td>{{ sale.quantity }} {{ sale.product.get_unit_display }}</td><td>₹ {{ sale.unit_price|floatformat:2 }}</td><td><strong>₹ {{ sale.amount|floatformat:2 }}</strong></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><p>{% translate "No lube sales recorded yet." %}</p><a href="{% url 'lube_sale_add' %}">{% translate "Record sale →" %}</a></div>{% endif %}</section>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "LUBRICANTS & PACKAGED PRODUCTS" %}</p>
+    <h1>{% translate "Lube products & sales" %}</h1>
+    <p class="subheading">{% translate "Different products, different rates. Every sale keeps the rate used." %}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <a class="button button-secondary" href="{% url 'lube_product_add' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="plus" style="width:15px;height:15px;"></i>
+      {% translate "＋ Add product" %}
+    </a>
+    <a class="button" href="{% url 'lube_sale_add' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="shopping-cart" style="width:15px;height:15px;"></i>
+      {% translate "Record lube sale →" %}
+    </a>
+  </div>
+</div>
+
+<!-- Lube Revenue KPI Banner -->
+<div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-bottom:24px;">
+  <article class="metric" style="border-left:4px solid var(--primary);">
+    <div class="metric-label">
+      {% translate "Recorded lube sales" %}
+      <span class="metric-icon violet"><i data-lucide="package" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value" style="color:var(--text-main);font-variant-numeric:tabular-nums;">₹ {{ total_sales|floatformat:2 }}</p>
+    <p class="metric-foot">{% translate "All business dates · Product quantities use bottles, cans, pieces, packs or litres as configured." %}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Product catalog items" %}
+      <span class="metric-icon teal"><i data-lucide="boxes" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">{{ products|length }}</p>
+    <p class="metric-foot">{% translate "Configured packaged SKU variations" %}</p>
+  </article>
+</div>
+
+<!-- Product Catalog Panel -->
+<section class="panel" style="margin-bottom:28px;">
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Your lube products" %}</h2>
+      <p class="muted">{% translate "Set a separate name, pack size and price for each item. Prices below are current product rates." %}</p>
+    </div>
+  </div>
+  {% if products %}
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Product / pack" %}</th>
+          <th>{% translate "Sales unit" %}</th>
+          <th style="text-align:right;">{% translate "Current rate" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th style="text-align:right;">{% translate "Action" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for product in products %}
+        <tr>
+          <th>
+            <strong style="color:var(--text-main);font-size:0.95rem;">{{ product.name }}</strong>
+          </th>
+          <td><span class="status-tag neutral" style="font-size:0.75rem;">{{ product.get_unit_display }}</span></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;">
+            ₹ {{ product.selling_price|floatformat:2 }}
+          </td>
+          <td>
+            <span class="status-tag {% if product.active %}balanced{% else %}pending{% endif %}">
+              {% if product.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}
+            </span>
+          </td>
+          <td style="text-align:right;">
+            <a href="{% url 'lube_product_edit' product.pk %}" class="button button-secondary" style="padding:4px 10px;font-size:0.8rem;display:inline-flex;align-items:center;gap:4px;">
+              <i data-lucide="edit-2" style="width:12px;height:12px;"></i>
+              {% translate "Edit product / rate →" %}
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-icon"><i data-lucide="package-plus" style="width:36px;height:36px;"></i></span>
+    <h3>{% translate "Add your lube range" %}</h3>
+    <p>{% translate "Enter the real product names, pack sizes and rates used at" %} {{ station_name }}.</p>
+    <a href="{% url 'lube_product_add' %}" class="button" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="plus" style="width:15px;height:15px;"></i>
+      {% translate "Add first lube product →" %}
+    </a>
+  </div>
+  {% endif %}
+</section>
+
+<!-- Latest 100 Lube Sales Panel -->
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Latest 100 lube sales" %}</h2>
+      <p class="muted">{% translate "Amounts flow into the assigned salesperson's shift sales once. Saved sales are read-only." %}</p>
+    </div>
+  </div>
+  {% if sales %}
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Shift / reference" %}</th>
+          <th>{% translate "Salesperson" %}</th>
+          <th>{% translate "Product" %}</th>
+          <th style="text-align:right;">{% translate "Quantity" %}</th>
+          <th style="text-align:right;">{% translate "Saved rate" %}</th>
+          <th style="text-align:right;">{% translate "Amount" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sale in sales %}
+        <tr>
+          <th>
+            <strong>{{ sale.shift }}</strong>
+            <small style="display:block;color:var(--text-muted);">{{ sale.reference }}</small>
+          </th>
+          <td>{{ sale.salesperson }}</td>
+          <td><strong style="color:var(--text-main);">{{ sale.product.name }}</strong></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ sale.quantity }} {{ sale.product.get_unit_display }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">₹ {{ sale.unit_price|floatformat:2 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--success);">
+            <strong>₹ {{ sale.amount|floatformat:2 }}</strong>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p style="margin:0 0 12px;color:var(--text-muted);">{% translate "No lube sales recorded yet." %}</p>
+    <a href="{% url 'lube_sale_add' %}" class="button" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="shopping-cart" style="width:15px;height:15px;"></i>
+      {% translate "Record sale →" %}
+    </a>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

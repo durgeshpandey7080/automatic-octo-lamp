@@ -1,1 +1,197 @@
-{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}<div class="page-heading"><div><p class="eyebrow">{% translate "ONE DAY, TWO SHIFTS" %}</p><h1>{% translate "Daily workbench" %}</h1><p class="subheading">{% translate "Sales, collections and remaining work for" %} {{ station_name }}.</p></div></div><section class="panel"><form method="get" class="handover-filter">{{ form.as_p }}<button class="button">{% translate "Open day" %}</button></form></section>{% if report %}<div class="workspace-actions">{% for tab in tabs %}<section class="panel"><h2>{% translate "Shift" %} {{ tab.number }}</h2><p>{{ tab.status }}</p>{% if tab.shift %}<a class="button" href="{% url 'shift_workspace' %}?shift={{ tab.shift.pk }}">{% translate "Open shift" %} {{ tab.number }}</a>{% else %}<a class="button button-secondary" href="{% url 'entry' %}#shift-entry">{% translate "Enter next consecutive shift" %}</a>{% endif %}</section>{% endfor %}</div><section class="panel"><h2>{% translate "Daily sales" %}</h2><p>{% translate "Gross Rs" %} {{ report.gross|floatformat:2 }} {% translate "− discounts Rs" %} {{ report.discount_total|floatformat:2 }} = <strong>{% translate "net Rs" %} {{ report.net_sales|floatformat:2 }}</strong></p><p>{% translate "Petrol" %} {{ report.fuel.PETROL.litres|floatformat:3 }} {% translate "L · Diesel" %} {{ report.fuel.DIESEL.litres|floatformat:3 }} {% translate "L · Lubes Rs" %} {{ report.lube_total|floatformat:2 }}.</p></section><section class="panel"><h2>{% translate "Money allocation check" %}</h2><p>{% translate "Net sales = cash submitted + digital/card + credit + shift expenses − net cash float + remainder. A positive remainder is a shortage; a negative remainder is excess. Missing handovers stay pending. Bank settlements and office deposits move existing money; they are not another sale." %}</p><div class="scroll"><table class="report-table"><tr><th>{% translate "Shift / person" %}</th><th>{% translate "Net sales" %}</th><th>{% translate "Allocated" %}</th><th>{% translate "Remainder" %}</th></tr>{% for row in allocation %}<tr><td><a href="{% url 'handover_detail' row.handover.shift_id row.handover.salesperson_id %}">{{ row.handover.shift }} / {{ row.handover.salesperson }}</a></td><td>Rs {{ row.handover.expected_sales|floatformat:2 }}</td><td>Rs {{ row.allocated|floatformat:2 }}</td><td>Rs {{ row.remainder|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="4">{% translate "No handovers saved. No cash received is assumed." %}</td></tr>{% endfor %}</table></div><p>{{ report.pending|length }} {% translate "missing handovers ·" %} {{ report.shifts_count }} {% translate "/ 2 shifts." %}</p></section><div class="workspace-actions"><a class="button button-secondary" href="{% url 'daily_closing' %}?date={{ report.report_date|date:'Y-m-d' }}">{% translate "Detailed daily report" %}</a><a class="button" href="{% url 'day_close' %}?date={{ report.report_date|date:'Y-m-d' }}">{% translate "Review day close" %}</a></div>{% endif %}{% endblock %}
+{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "DAILY SHIFT CONSOLIDATION" %}</p>
+    <h1>{% translate "Daily Workbench" %} · {{ station_name }}</h1>
+    <p class="subheading">{% translate "Consolidated shift operations, money allocation, and handover reconciliation for both Shift 1 & Shift 2." %}</p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;align-items:center;">
+    <a class="button button-secondary" href="{% url 'shift_workspace' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
+      {% translate "Shift Operations Hub" %}
+    </a>
+  </div>
+</div>
+
+<!-- Date Picker Panel -->
+<section class="panel" style="margin-bottom:24px;">
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Select Business Date" %}</h2>
+      <p class="muted">{% translate "Review both shifts and all operator handovers recorded on this date." %}</p>
+    </div>
+  </div>
+  <form method="get" class="handover-filter" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:0 20px 20px;">
+    <div class="field" style="margin:0;flex:1;max-width:300px;">
+      <label for="{{ form.date.id_for_label }}" style="font-weight:600;font-size:0.85rem;color:var(--text-muted);margin-bottom:6px;display:block;">
+        <i data-lucide="calendar" style="width:14px;height:14px;vertical-align:middle;margin-right:4px;"></i>
+        {{ form.date.label }}
+      </label>
+      {{ form.date }}
+      {{ form.date.errors }}
+    </div>
+    <button class="button" style="height:40px;display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="search" style="width:15px;height:15px;"></i>
+      {% translate "Open Business Day" %}
+    </button>
+  </form>
+</section>
+
+{% if report %}
+<!-- Shift 1 & Shift 2 Side-by-Side Status Cards -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:20px;margin-bottom:24px;">
+  {% for tab in tabs %}
+  <section class="panel" style="padding:20px;border-radius:10px;border-top:4px solid {% if tab.shift %}var(--primary){% else %}var(--border){% endif %};">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
+      <div>
+        <p class="eyebrow" style="margin:0 0 4px;">{% translate "SHIFT" %} {{ tab.number }}</p>
+        <h2 style="margin:0;">{% translate "Shift" %} {{ tab.number }}</h2>
+      </div>
+      <span class="status-tag {% if 'Saved' in tab.status or 'Ready' in tab.status %}success{% elif 'Draft' in tab.status %}warning{% else %}neutral{% endif %}">
+        {{ tab.status }}
+      </span>
+    </div>
+
+    <p style="font-size:0.9rem;color:var(--text-muted);margin-bottom:16px;">
+      {% if tab.shift %}
+        {{ tab.shift.date|date:"d M Y" }} · {{ tab.shift.readings.count }} {% translate "readings recorded" %}
+      {% else %}
+        {% translate "Shift has not been recorded yet." %}
+      {% endif %}
+    </p>
+
+    <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;justify-content:space-between;align-items:center;">
+      {% if tab.shift %}
+        <a class="button button-secondary" href="{% url 'shift_workspace' %}?shift={{ tab.shift.pk }}" style="display:inline-flex;align-items:center;gap:6px;">
+          <i data-lucide="layers" style="width:15px;height:15px;"></i>
+          {% translate "Open Shift Workspace →" %}
+        </a>
+        <a class="button" href="{% url 'shift_reconcile' tab.shift.pk %}" style="display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;">
+          <i data-lucide="scale" style="width:14px;height:14px;"></i>
+          {% translate "Reconcile" %}
+        </a>
+      {% else %}
+        <a class="button button-secondary" href="{% url 'entry' %}#shift-entry">
+          {% translate "Enter Consecutive Shift readings ↗" %}
+        </a>
+      {% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+<!-- Daily Sales Consolidation -->
+<div class="metrics" style="margin-bottom:24px;">
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Daily Net Sales" %}
+      <span class="metric-icon blue"><i data-lucide="indian-rupee" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">₹ {{ report.net_sales|floatformat:2 }}</p>
+    <p class="metric-foot">{% translate "Gross" %} ₹ {{ report.gross|floatformat:2 }} − {% translate "Discounts" %} ₹ {{ report.discount_total|floatformat:2 }}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Total Petrol (MS) Sold" %}
+      <span class="metric-icon teal"><i data-lucide="fuel" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">{{ report.fuel.PETROL.litres|floatformat:3 }} <small>L</small></p>
+    <p class="metric-foot">{% translate "Both shifts combined" %}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Total Diesel (HSD) Sold" %}
+      <span class="metric-icon amber"><i data-lucide="fuel" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">{{ report.fuel.DIESEL.litres|floatformat:3 }} <small>L</small></p>
+    <p class="metric-foot">{% translate "Both shifts combined" %}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Lube Sales Total" %}
+      <span class="metric-icon violet"><i data-lucide="package" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">₹ {{ report.lube_total|floatformat:2 }}</p>
+    <p class="metric-foot">{% translate "Packaged products sold" %}</p>
+  </article>
+</div>
+
+<!-- Money Allocation & Handover Check Table -->
+<section class="panel" style="margin-bottom:24px;">
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Money allocation check" %} & {% translate "Handover Reconciliation" %}</h2>
+      <p class="muted">{% translate "Net sales = cash submitted + digital/card + credit + shift expenses − net cash float + remainder. Zero remainder means balanced." %}</p>
+    </div>
+  </div>
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Shift / Salesperson" %}</th>
+          <th style="text-align:right;">{% translate "Net Sales" %}</th>
+          <th style="text-align:right;">{% translate "Allocated Collections" %}</th>
+          <th style="text-align:right;">{% translate "Variance / Remainder" %}</th>
+          <th style="text-align:center;">{% translate "Receipt" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in allocation %}
+        <tr>
+          <td>
+            <strong>{{ row.handover.shift }}</strong> · {{ row.handover.salesperson }}
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;">₹ {{ row.handover.expected_sales|floatformat:2 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--primary);font-weight:600;">₹ {{ row.allocated|floatformat:2 }}</td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:{% if row.remainder == 0 %}var(--success){% else %}var(--danger){% endif %};">
+            {% if row.remainder == 0 %}
+              <span class="status-tag success">✓ Balanced (₹0.00)</span>
+            {% else %}
+              ₹ {{ row.remainder|floatformat:2 }}
+            {% endif %}
+          </td>
+          <td style="text-align:center;">
+            <a href="{% url 'handover_detail' row.handover.shift_id row.handover.salesperson_id %}" class="button button-secondary" style="padding:4px 8px;font-size:0.8rem;">
+              {% translate "View Handover ↗" %}
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5" style="text-align:center;padding:20px;color:var(--text-muted);">
+            {% translate "No handovers saved for this day. All cash remains uncollected." %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div style="padding:12px 20px;background:var(--subtle);border-radius:0 0 8px 8px;font-size:0.85rem;color:var(--text-muted);">
+    {% if report.pending %}{% translate "Staff handovers pending submission" %}{% else %}✓ {% translate "All staff handovers accounted" %}{% endif %} · {{ report.shifts_count }} / 2 {% translate "shifts completed." %}
+  </div>
+</section>
+
+<!-- Action Bar to Daily Report & Close Day -->
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:20px;background:var(--card-bg);border:1px solid var(--border);border-radius:10px;">
+  <div>
+    <h3 style="margin:0 0 4px;font-size:1.05rem;">{% translate "Ready to review day closing report?" %}</h3>
+    <p style="margin:0;font-size:0.85rem;color:var(--text-muted);">
+      {% translate "Generate detailed daily statement or review business day close approval." %}
+    </p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <a class="button button-secondary" href="{% url 'daily_closing' %}?date={{ report.report_date|date:'Y-m-d' }}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="file-text" style="width:15px;height:15px;"></i>
+      {% translate "Detailed Daily Report ↗" %}
+    </a>
+    <a class="button" href="{% url 'day_close' %}?date={{ report.report_date|date:'Y-m-d' }}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="lock" style="width:15px;height:15px;"></i>
+      {% translate "Review Day Close Approval ➔" %}
+    </a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

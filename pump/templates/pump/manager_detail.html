@@ -1,6 +1,163 @@
 {% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
-<div class="page-heading"><div><p class="eyebrow">{% translate "MANAGER PROFILE" %}</p><h1>{{ profile.name }}</h1><p class="subheading">{{ profile.phone|default:'No phone added' }} · {% if profile.active %}{% translate "Active cash recipient" %}{% else %}{% translate "Inactive cash recipient" %}{% endif %}</p></div>{% if perms.pump.change_managerprofile %}<a class="button button-secondary" href="{% url 'manager_edit' profile.pk %}">{% translate "Edit profile ↗" %}</a>{% endif %}</div>
-<div class="metrics manager-metrics"><article class="metric"><div class="metric-label">{% translate "Total cash submitted" %}<span class="metric-icon blue">₹</span></div><p class="metric-value">₹ {{ total_cash|floatformat:2 }}</p><p class="metric-foot">{% translate "Shift handovers + debtor cash repayments" %}</p></article><article class="metric"><div class="metric-label">{% translate "Cash submission receipts" %}<span class="metric-icon teal">▤</span></div><p class="metric-value">{{ receipt_count }}</p><p class="metric-foot">{% translate "Across all business dates" %}</p></article></div>
-<div class="explainer">{% translate "Cash returned during shifts: ₹" %} {{ cash_returned|floatformat:2 }} {% translate "(included in submitted cash)." %}<p>{% translate "Cash issued as float / office receipts: ₹" %} {{ cash_issued|floatformat:2 }}{% translate ". This is separate from cash submitted and reduces cash held by the manager." %}</p></div>{% if profile.notes %}<div class="explainer"><strong>{% translate "Profile notes" %}</strong><p>{{ profile.notes|linebreaksbr }}</p></div>{% endif %}
-<section class="panel"><div class="panel-heading"><div><h2>{% translate "Latest 20 cash submissions" %}</h2><p class="muted">{% translate "A receipt records the cash entry; bank deposits and manager approval are separate." %}</p></div></div>{% if receipts %}<div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Business date / shift" %}</th><th>{% translate "Salesperson" %}</th><th>{% translate "Cash submitted" %}</th><th>{% translate "Status" %}</th><th>{% translate "Receipt" %}</th></tr></thead><tbody>{% for receipt in receipts %}<tr><th>{{ receipt.shift.date|date:'d M Y' }}<small>{% translate "Shift" %} {{ receipt.shift.number }}</small></th><td>{{ receipt.salesperson }}</td><td>₹ {{ receipt.cash_received|floatformat:2 }}</td><td><span class="status-tag {{ receipt.status|lower }}">{{ receipt.status }}</span></td><td><a href="{% url 'handover_detail' receipt.shift_id receipt.salesperson_id %}">{% translate "View receipt →" %}</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><span class="empty-icon">▤</span><h3>{% translate "No cash submissions yet" %}</h3><p>{% translate "Choose this manager in a salesperson handover to link the receipt here." %}</p><a href="{% url 'handovers' %}">{% translate "Open handovers →" %}</a></div>{% endif %}</section><section class="panel"><div class="panel-heading"><div><h2>{% translate "Latest 20 debtor repayments" %}</h2><p class="muted">{% translate "Only Cash repayments are included in the manager's cash total. Debtor cash received: ₹" %} {{ debtor_cash|floatformat:2 }}.</p></div></div>{% if debtor_receipts %}<div class="scroll"><table class="report-table"><thead><tr><th>{% translate "Date / reference" %}</th><th>{% translate "Customer" %}</th><th>{% translate "Method" %}</th><th>{% translate "Amount" %}</th></tr></thead><tbody>{% for entry in debtor_receipts %}<tr><th>{{ entry.date|date:'d M Y' }}<small>{{ entry.reference }}</small></th><td><a href="{% url 'debtor_detail' entry.debtor_id %}">{{ entry.debtor }}</a></td><td>{{ entry.get_payment_method_display }}</td><td>₹ {{ entry.amount|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><p>{% translate "No debtor repayments recorded for this manager." %}</p></div>{% endif %}</section><a href="{% url 'managers' %}">{% translate "← All manager profiles" %}</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "MANAGER PROFILE" %}</p>
+    <h1>{{ profile.name }}</h1>
+    <p class="subheading">
+      {{ profile.phone|default:'No phone added' }} · 
+      {% if profile.active %}
+        <span class="status-tag balanced">{% translate "Active cash recipient" %}</span>
+      {% else %}
+        <span class="status-tag pending">{% translate "Inactive cash recipient" %}</span>
+      {% endif %}
+    </p>
+  </div>
+  <div class="action-row" style="display:flex;gap:10px;align-items:center;">
+    <a class="button button-secondary" href="{% url 'managers' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
+      {% translate "← All manager profiles" %}
+    </a>
+    {% if perms.pump.change_managerprofile %}
+    <a class="button button-secondary" href="{% url 'manager_edit' profile.pk %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="edit-2" style="width:15px;height:15px;"></i>
+      {% translate "Edit profile ↗" %}
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Metrics Overview -->
+<div class="metrics manager-metrics" style="margin-bottom:24px;">
+  <article class="metric" style="border-left:4px solid var(--success);">
+    <div class="metric-label">
+      {% translate "Total cash submitted" %}
+      <span class="metric-icon green"><i data-lucide="indian-rupee" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value" style="color:var(--success);font-variant-numeric:tabular-nums;">₹ {{ total_cash|floatformat:2 }}</p>
+    <p class="metric-foot">{% translate "Shift handovers + debtor cash repayments" %}</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-label">
+      {% translate "Cash submission receipts" %}
+      <span class="metric-icon teal"><i data-lucide="receipt" style="width:16px;height:16px;"></i></span>
+    </div>
+    <p class="metric-value">{{ receipt_count }}</p>
+    <p class="metric-foot">{% translate "Across all business dates" %}</p>
+  </article>
+</div>
+
+<div class="explainer" style="margin-bottom:24px;border-left:4px solid var(--primary);background:var(--subtle);padding:14px 18px;border-radius:8px;font-size:0.875rem;">
+  {% translate "Cash returned during shifts: ₹" %} {{ cash_returned|floatformat:2 }} {% translate "(included in submitted cash)." %}
+  <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.8rem;">
+    {% translate "Cash issued as float / office receipts: ₹" %} {{ cash_issued|floatformat:2 }}{% translate ". This is separate from cash submitted and reduces cash held by the manager." %}
+  </p>
+</div>
+
+{% if profile.notes %}
+<div class="explainer" style="margin-bottom:24px;border-left:4px solid var(--border);background:var(--subtle);padding:14px 18px;border-radius:8px;font-size:0.875rem;">
+  <strong style="color:var(--text-main);">{% translate "Profile notes" %}</strong>
+  <p style="margin:4px 0 0;color:var(--text-muted);">{{ profile.notes|linebreaksbr }}</p>
+</div>
+{% endif %}
+
+<!-- Latest 20 Cash Submissions Panel -->
+<section class="panel" style="margin-bottom:28px;">
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Latest 20 cash submissions" %}</h2>
+      <p class="muted">{% translate "A receipt records the cash entry; bank deposits and manager approval are separate." %}</p>
+    </div>
+  </div>
+  {% if receipts %}
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Business date / shift" %}</th>
+          <th>{% translate "Salesperson" %}</th>
+          <th style="text-align:right;">{% translate "Cash submitted" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th style="text-align:right;">{% translate "Receipt" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for receipt in receipts %}
+        <tr>
+          <th>
+            <strong>{{ receipt.shift.date|date:'d M Y' }}</strong>
+            <small style="display:block;color:var(--text-muted);">{% translate "Shift" %} {{ receipt.shift.number }}</small>
+          </th>
+          <td><strong>{{ receipt.salesperson }}</strong></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--success);font-weight:700;">
+            ₹ {{ receipt.cash_received|floatformat:2 }}
+          </td>
+          <td>
+            <span class="status-tag {{ receipt.status|lower }}">{{ receipt.status }}</span>
+          </td>
+          <td style="text-align:right;">
+            <a href="{% url 'handover_detail' receipt.shift_id receipt.salesperson_id %}" class="button button-secondary" style="padding:4px 10px;font-size:0.8rem;display:inline-flex;align-items:center;gap:4px;">
+              {% translate "View receipt →" %}
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-icon"><i data-lucide="receipt" style="width:36px;height:36px;"></i></span>
+    <h3>{% translate "No cash submissions yet" %}</h3>
+    <p>{% translate "Choose this manager in a salesperson handover to link the receipt here." %}</p>
+    <a href="{% url 'handovers' %}" class="button" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="arrow-right" style="width:15px;height:15px;"></i>
+      {% translate "Open handovers →" %}
+    </a>
+  </div>
+  {% endif %}
+</section>
+
+<!-- Latest 20 Debtor Repayments Panel -->
+<section class="panel" style="margin-bottom:24px;">
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Latest 20 debtor repayments" %}</h2>
+      <p class="muted">{% translate "Only Cash repayments are included in the manager's cash total. Debtor cash received: ₹" %} {{ debtor_cash|floatformat:2 }}.</p>
+    </div>
+  </div>
+  {% if debtor_receipts %}
+  <div class="scroll">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>{% translate "Date / reference" %}</th>
+          <th>{% translate "Customer" %}</th>
+          <th>{% translate "Method" %}</th>
+          <th style="text-align:right;">{% translate "Amount" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in debtor_receipts %}
+        <tr>
+          <th>
+            <strong>{{ entry.date|date:'d M Y' }}</strong>
+            <small style="display:block;color:var(--text-muted);">{{ entry.reference }}</small>
+          </th>
+          <td><a href="{% url 'debtor_detail' entry.debtor_id %}" style="font-weight:600;color:var(--primary);">{{ entry.debtor }}</a></td>
+          <td><span class="status-tag info" style="font-size:0.75rem;">{{ entry.get_payment_method_display }}</span></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;color:var(--success);font-weight:700;">
+            ₹ {{ entry.amount|floatformat:2 }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p style="margin:0;color:var(--text-muted);">{% translate "No debtor repayments recorded for this manager." %}</p>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

@@ -1,0 +1,311 @@
+{% extends 'pump/base.html' %}{% load i18n interface %}{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% translate "FUEL INVENTORY & AUDIT" %}</p>
+    <h1>{% translate "Record Fuel Tanker Delivery" %}</h1>
+    <p class="subheading">
+      {{ station_name }} {% translate "· Record simultaneous Petrol (MS) and Diesel (HSD) tanker decanting under a single OMC invoice." %}
+    </p>
+  </div>
+  <div class="action-row">
+    <a class="button button-secondary" href="{% url 'tank_stock' %}" style="display:inline-flex;align-items:center;gap:6px;">
+      <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
+      {% translate "Back to Tank Stock" %}
+    </a>
+  </div>
+</div>
+
+<!-- Notice Bar: Simultaneous Delivery Feature -->
+<div class="explainer" style="margin-bottom:24px;border-left:4px solid var(--accent-cyan,#00C8FF);background:rgba(0,200,255,0.06);padding:14px 18px;border-radius:8px;font-size:0.875rem;line-height:1.6;display:flex;align-items:flex-start;gap:12px;">
+  <i data-lucide="truck" style="width:22px;height:22px;color:var(--accent-cyan,#00C8FF);flex-shrink:0;margin-top:2px;"></i>
+  <div>
+    <strong style="color:var(--text-main);">{% translate "Simultaneous Decanting & Single Invoice Support Active" %}</strong>
+    <p style="margin:4px 0 0;color:var(--text-muted);">
+      {% translate "Oil marketing company tankers (TT) deliver Petrol and Diesel simultaneously under the same invoice number. Enter the shared invoice details once below and record the received litres into their respective storage tanks in one place." %}
+    </p>
+  </div>
+</div>
+
+<form method="post" id="fuel-delivery-form" novalidate>
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+  <div class="error-banner" role="alert" style="margin-bottom:20px;padding:12px 16px;border-radius:8px;background:rgba(239, 68, 68, 0.12);color:var(--danger,#EF4444);border:1px solid var(--danger,#EF4444);font-weight:600;">
+    {{ form.non_field_errors }}
+  </div>
+  {% endif %}
+
+  <!-- 1. Shared Invoice & Tanker Metadata Card -->
+  <section class="panel" style="padding:24px;margin-bottom:24px;border-radius:12px;background:var(--card-bg);border:1px solid var(--border);">
+    <div class="panel-heading" style="padding:0;margin-bottom:18px;border:none;">
+      <div>
+        <h2 style="font-size:1.15rem;display:flex;align-items:center;gap:8px;">
+          <i data-lucide="file-text" style="width:18px;height:18px;color:var(--primary);"></i>
+          {% translate "Shared Invoice & Tanker Details" %}
+        </h2>
+        <p class="muted" style="font-size:0.85rem;margin:2px 0 0;">
+          {% translate "Common delivery information printed on the oil company delivery challan / invoice." %}
+        </p>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:16px;">
+      <!-- Business Date -->
+      <div class="field" style="margin:0;">
+        <label for="{{ form.date.id_for_label }}" style="font-weight:600;font-size:0.85rem;margin-bottom:6px;display:block;">
+          {% translate "Business Date" %} <span style="color:var(--danger);">*</span>
+        </label>
+        {{ form.date }}
+        {{ form.date.errors }}
+      </div>
+
+      <!-- Shared Invoice / Delivery Reference -->
+      <div class="field" style="margin:0;">
+        <label for="{{ form.invoice.id_for_label }}" style="font-weight:600;font-size:0.85rem;margin-bottom:6px;display:block;">
+          {% translate "Invoice / Challan Reference" %} <span style="color:var(--danger);">*</span>
+          <small style="color:var(--text-muted);font-weight:normal;">({% translate "Shared for both products" %})</small>
+        </label>
+        {{ form.invoice }}
+        {{ form.invoice.errors }}
+      </div>
+
+      <!-- Supplier / Oil Company -->
+      <div class="field" style="margin:0;">
+        <label for="{{ form.supplier.id_for_label }}" style="font-weight:600;font-size:0.85rem;margin-bottom:6px;display:block;">
+          {% translate "Supplier / Oil Company" %} <span style="color:var(--danger);">*</span>
+        </label>
+        {{ form.supplier }}
+        {{ form.supplier.errors }}
+      </div>
+
+      <!-- Tank Truck (TT) Vehicle Number -->
+      <div class="field" style="margin:0;">
+        <label for="{{ form.tt_number.id_for_label }}" style="font-weight:600;font-size:0.85rem;margin-bottom:6px;display:block;">
+          {% translate "Tank Truck (TT) Vehicle No." %}
+        </label>
+        {{ form.tt_number }}
+        {{ form.tt_number.errors }}
+      </div>
+    </div>
+
+    <!-- Notes / Driver / TT Seals -->
+    <div class="field" style="margin:16px 0 0;">
+      <label for="{{ form.notes.id_for_label }}" style="font-weight:600;font-size:0.85rem;margin-bottom:6px;display:block;">
+        {% translate "Decanting & Security Notes" %}
+        <small style="color:var(--text-muted);font-weight:normal;">({% translate "Driver name, TT seal numbers, dip tape verification" %})</small>
+      </label>
+      {{ form.notes }}
+      {{ form.notes.errors }}
+    </div>
+  </section>
+
+  <!-- 2. Dual Product Fuel Decanting Grid (Petrol & Diesel Side-by-Side) -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(360px, 1fr));gap:24px;margin-bottom:24px;">
+
+    <!-- Left Card: Petrol (MS) -->
+    <section class="panel" style="padding:24px;border-radius:12px;background:var(--card-bg);border:1px solid var(--border);border-top:5px solid #00D47A;position:relative;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+        <div>
+          <span style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(0,212,122,0.15);color:#00D47A;font-weight:700;font-size:0.75rem;letter-spacing:0.5px;margin-bottom:6px;">
+            MS · MOTOR SPIRIT
+          </span>
+          <h2 style="margin:0;font-size:1.3rem;color:var(--text-main);">{% translate "Petrol (MS) Received" %}</h2>
+        </div>
+        <div style="width:36px;height:36px;border-radius:50%;background:rgba(0,212,122,0.12);display:flex;align-items:center;justify-content:center;">
+          <i data-lucide="fuel" style="width:20px;height:20px;color:#00D47A;"></i>
+        </div>
+      </div>
+
+      <!-- Current Petrol Tank Telemetry Strip -->
+      <div style="background:var(--subtle);padding:12px 16px;border-radius:8px;margin-bottom:18px;font-size:0.85rem;line-height:1.5;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span style="color:var(--text-muted);">{% translate "Current Book Stock:" %}</span>
+          <strong style="font-variant-numeric:tabular-nums;color:var(--text-main);">{{ petrol_stock|floatformat:3 }} L</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span style="color:var(--text-muted);">{% translate "Tank Capacity:" %}</span>
+          <strong style="font-variant-numeric:tabular-nums;color:var(--text-main);">{{ petrol_capacity|floatformat:3 }} L</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;border-top:1px dashed var(--border);padding-top:4px;margin-top:4px;">
+          <span style="color:var(--text-muted);">{% translate "Safe Room / Ullage:" %}</span>
+          <strong style="font-variant-numeric:tabular-nums;color:#00D47A;">{{ petrol_ullage|floatformat:3 }} L</strong>
+        </div>
+      </div>
+
+      <!-- Petrol Target Tank -->
+      <div class="field" style="margin-bottom:14px;">
+        <label for="{{ form.petrol_tank.id_for_label }}" style="font-weight:600;font-size:0.85rem;margin-bottom:6px;display:block;">
+          {% translate "Target Petrol Storage Tank" %}
+        </label>
+        {{ form.petrol_tank }}
+        {{ form.petrol_tank.errors }}
+      </div>
+
+      <!-- Petrol Litres Received -->
+      <div class="field" style="margin-bottom:12px;">
+        <label for="{{ form.petrol_litres.id_for_label }}" style="font-weight:700;font-size:0.95rem;margin-bottom:6px;display:block;color:var(--text-heading);">
+          {% translate "Petrol Volume Received (Litres)" %}
+        </label>
+        <div style="position:relative;">
+          {{ form.petrol_litres }}
+          <span style="position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-weight:600;font-size:0.9rem;pointer-events:none;">
+            LITRES
+          </span>
+        </div>
+        {{ form.petrol_litres.errors }}
+      </div>
+
+      <!-- Quick Preset Buttons for Tanker Compartments -->
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+        <small style="color:var(--text-muted);font-size:0.75rem;margin-right:2px;">{% translate "Presets:" %}</small>
+        <button type="button" class="button button-secondary" style="padding:2px 8px;font-size:0.75rem;" onclick="addLitres('id_petrol_litres', 1000)">+1,000 L</button>
+        <button type="button" class="button button-secondary" style="padding:2px 8px;font-size:0.75rem;" onclick="addLitres('id_petrol_litres', 2000)">+2,000 L</button>
+        <button type="button" class="button button-secondary" style="padding:2px 8px;font-size:0.75rem;" onclick="addLitres('id_petrol_litres', 4000)">+4,000 L</button>
+        <button type="button" class="button button-secondary" style="padding:2px 8px;font-size:0.75rem;" onclick="setLitres('id_petrol_litres', 0)">{% translate "Clear" %}</button>
+      </div>
+    </section>
+
+    <!-- Right Card: Diesel (HSD) -->
+    <section class="panel" style="padding:24px;border-radius:12px;background:var(--card-bg);border:1px solid var(--border);border-top:5px solid #F59E0B;position:relative;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+        <div>
+          <span style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(245,158,11,0.15);color:#F59E0B;font-weight:700;font-size:0.75rem;letter-spacing:0.5px;margin-bottom:6px;">
+            HSD · HIGH SPEED DIESEL
+          </span>
+          <h2 style="margin:0;font-size:1.3rem;color:var(--text-main);">{% translate "Diesel (HSD) Received" %}</h2>
+        </div>
+        <div style="width:36px;height:36px;border-radius:50%;background:rgba(245,158,11,0.12);display:flex;align-items:center;justify-content:center;">
+          <i data-lucide="fuel" style="width:20px;height:20px;color:#F59E0B;"></i>
+        </div>
+      </div>
+
+      <!-- Current Diesel Tank Telemetry Strip -->
+      <div style="background:var(--subtle);padding:12px 16px;border-radius:8px;margin-bottom:18px;font-size:0.85rem;line-height:1.5;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span style="color:var(--text-muted);">{% translate "Current Book Stock:" %}</span>
+          <strong style="font-variant-numeric:tabular-nums;color:var(--text-main);">{{ diesel_stock|floatformat:3 }} L</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span style="color:var(--text-muted);">{% translate "Tank Capacity:" %}</span>
+          <strong style="font-variant-numeric:tabular-nums;color:var(--text-main);">{{ diesel_capacity|floatformat:3 }} L</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;border-top:1px dashed var(--border);padding-top:4px;margin-top:4px;">
+          <span style="color:var(--text-muted);">{% translate "Safe Room / Ullage:" %}</span>
+          <strong style="font-variant-numeric:tabular-nums;color:#F59E0B;">{{ diesel_ullage|floatformat:3 }} L</strong>
+        </div>
+      </div>
+
+      <!-- Diesel Target Tank -->
+      <div class="field" style="margin-bottom:14px;">
+        <label for="{{ form.diesel_tank.id_for_label }}" style="font-weight:600;font-size:0.85rem;margin-bottom:6px;display:block;">
+          {% translate "Target Diesel Storage Tank" %}
+        </label>
+        {{ form.diesel_tank }}
+        {{ form.diesel_tank.errors }}
+      </div>
+
+      <!-- Diesel Litres Received -->
+      <div class="field" style="margin-bottom:12px;">
+        <label for="{{ form.diesel_litres.id_for_label }}" style="font-weight:700;font-size:0.95rem;margin-bottom:6px;display:block;color:var(--text-heading);">
+          {% translate "Diesel Volume Received (Litres)" %}
+        </label>
+        <div style="position:relative;">
+          {{ form.diesel_litres }}
+          <span style="position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-weight:600;font-size:0.9rem;pointer-events:none;">
+            LITRES
+          </span>
+        </div>
+        {{ form.diesel_litres.errors }}
+      </div>
+
+      <!-- Quick Preset Buttons for Tanker Compartments -->
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+        <small style="color:var(--text-muted);font-size:0.75rem;margin-right:2px;">{% translate "Presets:" %}</small>
+        <button type="button" class="button button-secondary" style="padding:2px 8px;font-size:0.75rem;" onclick="addLitres('id_diesel_litres', 2000)">+2,000 L</button>
+        <button type="button" class="button button-secondary" style="padding:2px 8px;font-size:0.75rem;" onclick="addLitres('id_diesel_litres', 4000)">+4,000 L</button>
+        <button type="button" class="button button-secondary" style="padding:2px 8px;font-size:0.75rem;" onclick="addLitres('id_diesel_litres', 8000)">+8,000 L</button>
+        <button type="button" class="button button-secondary" style="padding:2px 8px;font-size:0.75rem;" onclick="setLitres('id_diesel_litres', 0)">{% translate "Clear" %}</button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 3. Reactive Decanting Summary Bar & Action Trigger -->
+  <div class="save-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;padding:22px;background:var(--card-bg);border:1px solid var(--border);border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+    <div>
+      <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:2px;">
+        {% translate "Total Tanker Delivery Volume:" %}
+      </div>
+      <div style="font-size:1.6rem;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums;" id="total-decanted-preview">
+        0.000 <small style="font-size:1rem;font-weight:600;color:var(--text-muted);">L</small>
+      </div>
+      <div style="font-size:0.8rem;color:var(--text-muted);" id="breakdown-preview">
+        {% translate "Petrol: 0.000 L · Diesel: 0.000 L" %}
+      </div>
+    </div>
+
+    <div style="display:flex;gap:12px;align-items:center;">
+      <a class="button button-secondary" href="{% url 'tank_stock' %}" style="padding:10px 18px;">
+        {% translate "Cancel" %}
+      </a>
+      <button type="submit" class="button" style="padding:10px 24px;font-size:1rem;font-weight:700;display:inline-flex;align-items:center;gap:8px;">
+        <i data-lucide="check-circle" style="width:18px;height:18px;"></i>
+        {% translate "Save Combined Fuel Delivery →" %}
+      </button>
+    </div>
+  </div>
+</form>
+
+<script>
+function parseLitres(id) {
+  const el = document.getElementById(id);
+  if (!el) return 0;
+  const val = parseFloat(el.value);
+  return isNaN(val) ? 0 : val;
+}
+
+function updateSummary() {
+  const p = parseLitres('id_petrol_litres');
+  const d = parseLitres('id_diesel_litres');
+  const total = p + d;
+
+  const totalEl = document.getElementById('total-decanted-preview');
+  const breakEl = document.getElementById('breakdown-preview');
+
+  if (totalEl) {
+    totalEl.innerHTML = total.toFixed(3) + ' <small style="font-size:1rem;font-weight:600;color:var(--text-muted);">L</small>';
+  }
+  if (breakEl) {
+    breakEl.textContent = 'Petrol: ' + p.toFixed(3) + ' L · Diesel: ' + d.toFixed(3) + ' L';
+  }
+}
+
+function addLitres(id, amount) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const current = parseLitres(id);
+  el.value = (current + amount).toFixed(3);
+  updateSummary();
+}
+
+function setLitres(id, amount) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.value = amount > 0 ? amount.toFixed(3) : '';
+  updateSummary();
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const pInput = document.getElementById('id_petrol_litres');
+  const dInput = document.getElementById('id_diesel_litres');
+
+  if (pInput) pInput.addEventListener('input', updateSummary);
+  if (dInput) dInput.addEventListener('input', updateSummary);
+
+  updateSummary();
+  if (window.lucide) {
+    lucide.createIcons();
+  }
+});
+</script>
+{% endblock %}
