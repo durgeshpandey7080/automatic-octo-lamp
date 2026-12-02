@@ -89,6 +89,7 @@ class PortalMiddleware:
             settings.STATION_CODE != 'station1'
             and not request.user.is_authenticated
             and request.path_info not in ['/sso/consume/', '/sso/logout/', '/owner-summary/']
+            and not request.path_info.startswith('/api/')
             and not request.path_info.startswith('/static/')
             and '/static/' not in request.path_info
             and '/static/' not in getattr(request, 'path', '')
